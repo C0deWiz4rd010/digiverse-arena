@@ -1,20 +1,26 @@
 {
+  "id": "./",
   "name": "DigiVerse Arena",
   "short_name": "DigiVerse",
-  "description": "A mobile-first Digimon DigiDex, arena browser-game and data hub.",
-  "start_url": ".",
-  "scope": ".",
+  "description": "Hatch, raise and digivolve your partner. Collect 1,488 Digimon, fight interactive battles, run the Digital Gates and play DigiDex minigames.",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
-  "background_color": "#05070d",
-  "theme_color": "#05070d",
+  "background_color": "#04060c",
+  "theme_color": "#04060c",
   "categories": ["games", "entertainment"],
   "icons": [
-    {
-      "src": "icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Digital Gate", "short_name": "Gate", "url": "./gate", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Arcade", "short_name": "Arcade", "url": "./play", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Daily Digidle", "short_name": "Digidle", "url": "./play/digidle", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "DigiDex", "short_name": "Dex", "url": "./dex", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

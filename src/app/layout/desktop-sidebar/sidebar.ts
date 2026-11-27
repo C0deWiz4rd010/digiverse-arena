@@ -101,14 +101,18 @@ import { NAV_SECONDARY, NAV_TABS } from '../nav-items';
     }
     .side__item--gate {
       margin: var(--space-2) 0;
-      color: #fff;
-      background: linear-gradient(135deg, color-mix(in srgb, var(--color-primary-500) 65%, transparent), color-mix(in srgb, var(--color-secondary-500) 65%, transparent));
-      box-shadow: 0 10px 24px -14px var(--color-primary-glow);
+      color: var(--text-main);
+      border: 1px solid color-mix(in srgb, var(--color-primary-500) 45%, transparent);
+      background: linear-gradient(135deg, color-mix(in srgb, var(--color-primary-500) 14%, transparent), color-mix(in srgb, var(--color-secondary-500) 14%, transparent));
     }
+    .side__item--gate.side__item--active,
     .side__item--gate:hover {
       color: #fff;
-      filter: brightness(1.12);
       background: linear-gradient(135deg, var(--color-primary-500), var(--color-secondary-500));
+      box-shadow: 0 10px 24px -14px var(--color-primary-glow);
+    }
+    .side__item--gate.side__item--active::before {
+      display: none;
     }
     .side__item--small {
       min-height: 38px;

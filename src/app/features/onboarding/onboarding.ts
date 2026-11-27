@@ -117,7 +117,7 @@ type Scene = 'signal' | 'name' | 'egg';
                 >
                   <span class="egg-card__egg" aria-hidden="true"></span>
                   <span class="egg-card__name">{{ egg.pattern }} Egg</span>
-                  <span class="egg-card__hint">{{ egg.baby.next.length }} evolution paths</span>
+                  <span class="egg-card__hint">{{ egg.baby.next.length }} evolution path{{ egg.baby.next.length === 1 ? '' : 's' }}</span>
                 </button>
               }
             </div>
@@ -173,8 +173,8 @@ type Scene = 'signal' | 'name' | 'egg';
     .ob__device {
       position: relative;
       width: min(78vw, 300px);
-      padding: 26px 26px 70px;
-      border-radius: 46% 46% 40% 40% / 30% 30% 24% 24%;
+      padding: 30px 24px 74px;
+      border-radius: 58px 58px 80px 80px / 52px 52px 72px 72px;
       background:
         radial-gradient(120% 80% at 30% 10%, rgba(255, 255, 255, 0.18), transparent 50%),
         linear-gradient(160deg, var(--shell-a), var(--shell-b));
@@ -384,7 +384,9 @@ export class OnboardingPage implements OnDestroy {
     const index = this.dex.index();
     if (!index) return [];
     const rng = mulberry32(this.player.profile().avatarSeed || 1);
-    const babies = byTier(index, 0).filter((b) => b.next.length > 0);
+    const all = byTier(index, 0).filter((b) => b.next.length > 0);
+    const rich = all.filter((b) => b.next.length >= 2);
+    const babies = rich.length >= 3 ? rich : all;
     const picks: DexEntry[] = [];
     const pool = [...babies];
     while (picks.length < 3 && pool.length) picks.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);

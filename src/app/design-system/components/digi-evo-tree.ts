@@ -9,9 +9,9 @@ interface LaidNode {
   y: number;
 }
 
-const COL_W = 150;
-const ROW_H = 112;
-const MAX_PER_COL = 8;
+const COL_W = 140;
+const ROW_H = 94;
+const MAX_PER_COL = 6;
 
 /**
  * Horizontal evolution graph: columns are evolution depth (ancestors left, descendants right),
@@ -51,7 +51,7 @@ const MAX_PER_COL = 8;
               [image]="n.entry.image"
               [alt]="n.entry.name"
               [mode]="isKnown()(n.entry.id) || spoilers() ? 'full' : 'silhouette'"
-              [size]="62"
+              [size]="52"
             />
             <span class="node__name">{{ isKnown()(n.entry.id) || spoilers() ? n.entry.name : '???' }}</span>
           </button>

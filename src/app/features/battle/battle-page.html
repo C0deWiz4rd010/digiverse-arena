@@ -183,7 +183,7 @@
             }
           </ul>
           @if (r.fragments.length) {
-            <p class="eyebrow">Data fragments</p>
+            <p class="eyebrow">{{ req.returnTo === '/gate/run' ? 'Data fragments · collected at run end' : 'Data fragments' }}</p>
             <div class="result__frags">
               @for (id of r.fragments; track $index) {
                 @if (dexEntry(id); as fe) {

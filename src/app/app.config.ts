@@ -25,7 +25,14 @@ export const appConfig: ApplicationConfig = {
     provideRouter(
       routes,
       withComponentInputBinding(),
-      withViewTransitions({ skipInitialTransition: true }),
+      withViewTransitions({
+        skipInitialTransition: true,
+        // Transitions abort harmlessly when the tab is hidden — swallow those rejections.
+        onViewTransitionCreated: ({ transition }) => {
+          transition.ready.catch(() => undefined);
+          transition.finished.catch(() => undefined);
+        },
+      }),
       withInMemoryScrolling({ scrollPositionRestoration: 'top' }),
     ),
     provideHttpClient(withFetch(), withInterceptors([retryInterceptor])),

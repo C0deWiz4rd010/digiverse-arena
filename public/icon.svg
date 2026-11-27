@@ -1,24 +1,37 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="DigiVerse Arena">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#08111f"/>
-      <stop offset="1" stop-color="#05070d"/>
-    </linearGradient>
-    <linearGradient id="glyph" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#37f3ff"/>
+    <radialGradient id="bg" cx="0.5" cy="0.35" r="0.8">
+      <stop offset="0" stop-color="#142446"/>
+      <stop offset="1" stop-color="#04060c"/>
+    </radialGradient>
+    <linearGradient id="shell" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5ff4ff"/>
       <stop offset="1" stop-color="#8b5cf6"/>
     </linearGradient>
+    <linearGradient id="lcd" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c9d8b4"/>
+      <stop offset="1" stop-color="#9fb28a"/>
+    </linearGradient>
     <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="10" result="b"/>
-      <feMerge>
-        <feMergeNode in="b"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
+      <feGaussianBlur stdDeviation="9" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <circle cx="256" cy="256" r="150" fill="none" stroke="url(#glyph)" stroke-width="6" opacity="0.4"/>
-  <path d="M256 116 L360 256 L256 396 L152 256 Z" fill="url(#glyph)" filter="url(#glow)"/>
-  <path d="M256 176 L316 256 L256 336 L196 256 Z" fill="#05070d"/>
-  <path d="M256 214 L288 256 L256 298 L224 256 Z" fill="url(#glyph)"/>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <g filter="url(#glow)">
+    <rect x="128" y="104" width="256" height="304" rx="72" fill="#151a2c" stroke="url(#shell)" stroke-width="14"/>
+  </g>
+  <rect x="164" y="148" width="184" height="150" rx="18" fill="url(#lcd)"/>
+  <!-- pixel monster -->
+  <g fill="#1b2a1d">
+    <rect x="224" y="186" width="16" height="16"/><rect x="272" y="186" width="16" height="16"/>
+    <rect x="208" y="202" width="96" height="16"/>
+    <rect x="208" y="218" width="16" height="16"/><rect x="240" y="218" width="32" height="16"/><rect x="288" y="218" width="16" height="16"/>
+    <rect x="208" y="234" width="96" height="16"/>
+    <rect x="216" y="250" width="80" height="16"/>
+    <rect x="216" y="266" width="16" height="12"/><rect x="280" y="266" width="16" height="12"/>
+  </g>
+  <circle cx="200" cy="350" r="18" fill="url(#shell)"/>
+  <circle cx="256" cy="350" r="18" fill="url(#shell)"/>
+  <circle cx="312" cy="350" r="18" fill="url(#shell)"/>
 </svg>

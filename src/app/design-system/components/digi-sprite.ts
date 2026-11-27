@@ -62,10 +62,13 @@ export type SpriteMode = 'full' | 'silhouette' | 'pixel';
       filter: brightness(0) drop-shadow(0 0 12px var(--silhouette-glow, rgba(0, 229, 255, 0.55)));
     }
     .sprite__img--card {
-      border-radius: 18%;
+      width: 86%;
+      height: 86%;
+      object-fit: cover;
+      border-radius: 16%;
       background: #fff;
-      padding: 6%;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.18), 0 8px 20px rgba(0, 0, 0, 0.5);
+      filter: none;
     }
     .sprite__canvas {
       image-rendering: pixelated;

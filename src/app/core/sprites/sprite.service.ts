@@ -2,10 +2,12 @@ import { Injectable } from '@angular/core';
 import { digiDb } from '../cache/digi-db';
 import { removeWhiteBackground } from './flood-fill';
 
-const SPRITE_VERSION = 1;
+const SPRITE_VERSION = 2;
 const MAX_PARALLEL = 3;
 /** Above this, the fill probably ate the Digimon itself (e.g. an all-white design). */
 const MAX_REMOVED = 0.9;
+/** Below this, the art is full-bleed (manga panels etc.) — show it framed instead. */
+const MIN_REMOVED = 0.02;
 
 /**
  * Turns DAPI artwork into transparent sprites (see {@link removeWhiteBackground}). Results are
@@ -69,7 +71,7 @@ export class SpriteService {
     bitmap.close?.();
     const image = ctx.getImageData(0, 0, width, height);
     const { removedRatio } = removeWhiteBackground(image.data, width, height);
-    if (removedRatio > MAX_REMOVED) return null;
+    if (removedRatio > MAX_REMOVED || removedRatio < MIN_REMOVED) return null;
     ctx.putImageData(image, 0, 0);
     return toBlob(canvas);
   }
