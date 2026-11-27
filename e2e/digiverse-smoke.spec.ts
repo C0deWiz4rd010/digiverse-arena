@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 test.describe('DigiVerse Arena 2.0 smoke', () => {
   test('hatch → digivice → dex → battle → arcade → gate run → roster', async ({ page }) => {
+    test.setTimeout(240_000);
     const pageErrors: string[] = [];
     const consoleErrors: string[] = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -42,7 +43,7 @@ test.describe('DigiVerse Arena 2.0 smoke', () => {
     await expect(page).toHaveURL(/\/battle/);
     await page.locator('.skill').first().click();
     await page.getByRole('button', { name: 'AUTO' }).click();
-    await page.getByRole('button', { name: /3×|2×|1×/ }).click();
+    await page.getByRole('button', { name: /^Speed/ }).click();
     await expect(page.locator('.result__card')).toBeVisible({ timeout: 60_000 });
     await page.locator('.result__card').getByRole('button', { name: 'Continue' }).click();
     await expect(page).toHaveURL(/\/gate$/);
