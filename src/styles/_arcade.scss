@@ -1,0 +1,135 @@
+// ============================================================================
+// Arcade cabinet primitives (shared by all minigames)
+// ============================================================================
+
+.cab-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-family: var(--font-pixel);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+
+  strong {
+    font-size: 1rem;
+    color: #fff;
+  }
+}
+
+.cab-lives {
+  letter-spacing: 0.2em;
+  color: var(--color-danger-500);
+}
+
+.cab-timer {
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+
+  > span {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, var(--color-danger-500), var(--color-accent-500), var(--color-success-500));
+    background-size: 300% 100%;
+    background-position: right;
+    transition: width 0.1s linear;
+  }
+}
+
+.cab-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: clamp(200px, 38vh, 320px);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--cab, var(--color-primary-500)) 25%, transparent), transparent 60%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.02) 0 1px, transparent 1px 3px),
+    #070b17;
+  border: 2px solid color-mix(in srgb, var(--cab, var(--color-primary-500)) 35%, transparent);
+  overflow: hidden;
+}
+
+.cab-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.cab-choice {
+  min-height: 56px;
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius-md);
+  background: linear-gradient(160deg, #18264a, #0e1730);
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: transform var(--dur-fast) ease, border-color var(--dur-fast) ease, background var(--dur-fast) ease;
+
+  &:hover:not(:disabled) {
+    border-color: var(--cab, var(--color-primary-500));
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+
+  &--right {
+    border-color: var(--color-success-500) !important;
+    background: linear-gradient(160deg, #0f5a35, #08301c) !important;
+    animation: pop-in 0.3s var(--ease-spring);
+  }
+
+  &--wrong {
+    border-color: var(--color-danger-500) !important;
+    background: linear-gradient(160deg, #5a0f22, #300812) !important;
+    animation: wrong-shake 0.3s linear;
+  }
+}
+
+@keyframes wrong-shake {
+  25% {
+    transform: translateX(-5px);
+  }
+  75% {
+    transform: translateX(5px);
+  }
+}
+
+.cab-feedback {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 14px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-pixel);
+  font-size: 0.8rem;
+  background: rgba(0, 0, 0, 0.6);
+  animation: pop-in 0.25s var(--ease-spring);
+
+  &--good {
+    color: var(--color-success-500);
+  }
+
+  &--bad {
+    color: var(--color-danger-500);
+  }
+}
+
+.cab-name {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--text-lg);
+  white-space: nowrap;
+  animation: pop-in 0.3s var(--ease-spring);
+}

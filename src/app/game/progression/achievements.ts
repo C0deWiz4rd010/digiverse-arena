@@ -1,13 +1,19 @@
-import type { CampaignFacts } from '../campaign/campaign-content';
+import type { GameStats } from '../model/save';
 
-export type AchievementCategory =
-  | 'explorer'
-  | 'battler'
-  | 'strategist'
-  | 'collector'
-  | 'dedication';
+export type AchievementCategory = 'collector' | 'evolution' | 'battler' | 'explorer' | 'arcade' | 'dedication';
 
-/** Player-level inputs that are not part of CampaignFacts. */
+/** Everything achievements can measure. Built by {@link buildAchievementFacts}. */
+export interface AchievementFacts {
+  stats: GameStats;
+  owned: number;
+  seen: number;
+  rosterSize: number;
+  maxLevel: number;
+  maxTier: number;
+  fieldSeals: number;
+}
+
+/** Player-level inputs. */
 export interface AchievementPlayerSnapshot {
   level: number;
   streak: number;
@@ -23,7 +29,7 @@ export interface AchievementDef {
   target: number;
   rewardBits: number;
   rewardTitle?: string;
-  metric: (facts: CampaignFacts, player: AchievementPlayerSnapshot) => number;
+  metric: (facts: AchievementFacts, player: AchievementPlayerSnapshot) => number;
 }
 
 export interface AchievementProgress {
@@ -35,46 +41,48 @@ export interface AchievementProgress {
 }
 
 export const CATEGORY_LABELS: Record<AchievementCategory, string> = {
-  explorer: 'Explorer',
-  battler: 'Battler',
-  strategist: 'Strategist',
   collector: 'Collector',
+  evolution: 'Evolution',
+  battler: 'Battler',
+  explorer: 'Gate Explorer',
+  arcade: 'Arcade',
   dedication: 'Dedication',
 };
 
 export const ACHIEVEMENTS: readonly AchievementDef[] = [
-  // --- Explorer -------------------------------------------------------------
-  { id: 'scan-10', category: 'explorer', title: 'First Contact', description: 'Scan 10 Digimon into your cache.', icon: '🔍', target: 10, rewardBits: 40, metric: (f) => f.scans },
-  { id: 'scan-100', category: 'explorer', title: 'Field Researcher', description: 'Scan 100 Digimon.', icon: '🛰️', target: 100, rewardBits: 120, rewardTitle: 'Cartographer', metric: (f) => f.scans },
-  { id: 'expedition-10', category: 'explorer', title: 'Pathfinder', description: 'Complete 10 field expeditions.', icon: '🧭', target: 10, rewardBits: 90, metric: (f) => f.expeditions },
-
-  // --- Battler --------------------------------------------------------------
-  { id: 'battle-1', category: 'battler', title: 'Into the Arena', description: 'Fight your first battle.', icon: '⚔️', target: 1, rewardBits: 30, metric: (f) => f.battles },
-  { id: 'battle-25', category: 'battler', title: 'Arena Regular', description: 'Fight 25 battles.', icon: '🥊', target: 25, rewardBits: 100, metric: (f) => f.battles },
-  { id: 'rival-5', category: 'battler', title: 'Rival Breaker', description: 'Defeat 5 rivals.', icon: '🎯', target: 5, rewardBits: 110, rewardTitle: 'Rival Breaker', metric: (f) => f.rivals },
-  { id: 'tournament-3', category: 'battler', title: 'Bracket Buster', description: 'Win 3 tournaments.', icon: '🏆', target: 3, rewardBits: 160, metric: (f) => f.tournaments },
-
-  // --- Strategist -----------------------------------------------------------
-  { id: 'team-3', category: 'strategist', title: 'Squad Architect', description: 'Save 3 teams.', icon: '🛡️', target: 3, rewardBits: 60, metric: (f) => f.teams },
-  { id: 'forge-10', category: 'strategist', title: 'Combo Smith', description: 'Land 10 skill-forge programs.', icon: '🔧', target: 10, rewardBits: 100, metric: (f) => f.skillForges },
-  { id: 'scouter-15', category: 'strategist', title: 'Cold Reader', description: 'Play 15 scouter duels.', icon: '⚖️', target: 15, rewardBits: 90, metric: (f) => f.scouterDuels },
-  { id: 'mastery-500', category: 'strategist', title: 'Core Overclock', description: 'Reach 500 total mastery.', icon: '🧠', target: 500, rewardBits: 200, rewardTitle: 'Nexus Adept', metric: (f) => f.masteryTotal },
-
-  // --- Collector ------------------------------------------------------------
-  { id: 'fav-10', category: 'collector', title: 'Curator', description: 'Favorite 10 Digimon.', icon: '⭐', target: 10, rewardBits: 50, metric: (f) => f.favorites },
-  { id: 'note-10', category: 'collector', title: 'Analyst', description: 'Write 10 profile notes.', icon: '📝', target: 10, rewardBits: 60, metric: (f) => f.notes },
-  { id: 'minigame-20', category: 'collector', title: 'Quiz Whiz', description: 'Win 20 mini-games.', icon: '🕹️', target: 20, rewardBits: 90, metric: (f) => f.miniGames },
-  { id: 'bits-1000', category: 'collector', title: 'Bit Baron', description: 'Earn 1000 lifetime bits.', icon: '💠', target: 1000, rewardBits: 150, rewardTitle: 'Bit Baron', metric: (_f, p) => p.lifetimeBits },
-
-  // --- Dedication -----------------------------------------------------------
+  // Collector
+  { id: 'seen-25', category: 'collector', title: 'First Contact', description: 'Discover 25 Digimon.', icon: '🔍', target: 25, rewardBits: 40, metric: (f) => f.seen },
+  { id: 'seen-150', category: 'collector', title: 'Field Researcher', description: 'Discover 150 Digimon.', icon: '🛰️', target: 150, rewardBits: 150, rewardTitle: 'Researcher', metric: (f) => f.seen },
+  { id: 'owned-10', category: 'collector', title: 'Growing Family', description: 'Own 10 different Digimon.', icon: '🧬', target: 10, rewardBits: 80, metric: (f) => f.owned },
+  { id: 'owned-50', category: 'collector', title: 'Data Archivist', description: 'Own 50 different Digimon.', icon: '📚', target: 50, rewardBits: 300, rewardTitle: 'Archivist', metric: (f) => f.owned },
+  { id: 'digitize-5', category: 'collector', title: 'Reconstructor', description: 'Digitize 5 Digimon from fragments.', icon: '🧩', target: 5, rewardBits: 90, metric: (f) => f.stats.digitized },
+  { id: 'seal-1', category: 'collector', title: 'Field Seal', description: 'Earn your first Field Seal (25% of a field owned).', icon: '🏵️', target: 1, rewardBits: 120, metric: (f) => f.fieldSeals },
+  // Evolution
+  { id: 'evo-1', category: 'evolution', title: 'Digivolution!', description: 'Digivolve a Digimon for the first time.', icon: '✨', target: 1, rewardBits: 50, metric: (f) => f.stats.digivolutions },
+  { id: 'evo-15', category: 'evolution', title: 'Evolution Expert', description: 'Perform 15 digivolutions.', icon: '🌟', target: 15, rewardBits: 200, rewardTitle: 'Evolver', metric: (f) => f.stats.digivolutions },
+  { id: 'tier-4', category: 'evolution', title: 'Ultimate Power', description: 'Raise a Digimon to the Perfect (Ultimate) stage.', icon: '⚡', target: 4, rewardBits: 250, metric: (f) => f.maxTier },
+  { id: 'tier-5', category: 'evolution', title: 'Mega Tamer', description: 'Raise a Digimon to the Ultimate (Mega) stage.', icon: '👑', target: 5, rewardBits: 500, rewardTitle: 'Mega Tamer', metric: (f) => f.maxTier },
+  { id: 'warp-3', category: 'evolution', title: 'Warp Speed', description: 'Warp-digivolve 3 times in battle.', icon: '💥', target: 3, rewardBits: 90, metric: (f) => f.stats.warps },
+  // Battler
+  { id: 'win-1', category: 'battler', title: 'Into the Arena', description: 'Win your first battle.', icon: '⚔️', target: 1, rewardBits: 30, metric: (f) => f.stats.battlesWon },
+  { id: 'win-50', category: 'battler', title: 'Arena Veteran', description: 'Win 50 battles.', icon: '🥊', target: 50, rewardBits: 250, rewardTitle: 'Veteran', metric: (f) => f.stats.battlesWon },
+  { id: 'level-20', category: 'battler', title: 'Seasoned Partner', description: 'Raise a Digimon to level 20.', icon: '📈', target: 20, rewardBits: 150, metric: (f) => f.maxLevel },
+  // Explorer
+  { id: 'run-1', category: 'explorer', title: 'Gate Opener', description: 'Start a Gate run.', icon: '🌀', target: 1, rewardBits: 30, metric: (f) => f.stats.runsStarted },
+  { id: 'boss-1', category: 'explorer', title: 'Boss Breaker', description: 'Defeat a Gate boss.', icon: '👹', target: 1, rewardBits: 120, metric: (f) => f.stats.bossesDefeated },
+  { id: 'clear-1', category: 'explorer', title: 'Gate Conqueror', description: 'Clear all three acts of a Gate run.', icon: '🏆', target: 1, rewardBits: 400, rewardTitle: 'Gate Conqueror', metric: (f) => f.stats.runsCleared },
+  // Arcade
+  { id: 'arcade-10', category: 'arcade', title: 'Arcade Regular', description: 'Win 10 minigames.', icon: '🕹️', target: 10, rewardBits: 80, metric: (f) => f.stats.minigameWins },
+  { id: 'arcade-75', category: 'arcade', title: 'Quiz Legend', description: 'Win 75 minigames.', icon: '🧠', target: 75, rewardBits: 300, rewardTitle: 'Quiz Legend', metric: (f) => f.stats.minigameWins },
+  // Dedication
   { id: 'streak-3', category: 'dedication', title: 'Warmed Up', description: 'Reach a 3-day login streak.', icon: '🔥', target: 3, rewardBits: 45, metric: (_f, p) => p.streak },
-  { id: 'streak-7', category: 'dedication', title: 'Committed Tamer', description: 'Reach a 7-day login streak.', icon: '🔥', target: 7, rewardBits: 120, rewardTitle: 'Devoted Tamer', metric: (_f, p) => p.streak },
-  { id: 'level-10', category: 'dedication', title: 'Rising Star', description: 'Reach DigiRank 10.', icon: '📈', target: 10, rewardBits: 100, metric: (_f, p) => p.level },
-  { id: 'level-25', category: 'dedication', title: 'Veteran', description: 'Reach DigiRank 25.', icon: '🌟', target: 25, rewardBits: 250, rewardTitle: 'Veteran Tamer', metric: (_f, p) => p.level },
+  { id: 'streak-7', category: 'dedication', title: 'Committed Tamer', description: 'Reach a 7-day login streak.', icon: '🔥', target: 7, rewardBits: 150, rewardTitle: 'Devoted Tamer', metric: (_f, p) => p.streak },
+  { id: 'rank-10', category: 'dedication', title: 'Rising Star', description: 'Reach Tamer rank 10.', icon: '🌠', target: 10, rewardBits: 120, metric: (_f, p) => p.level },
+  { id: 'bits-2500', category: 'dedication', title: 'Bit Baron', description: 'Earn 2,500 lifetime bits.', icon: '💠', target: 2500, rewardBits: 200, rewardTitle: 'Bit Baron', metric: (_f, p) => p.lifetimeBits },
 ];
 
 export function evaluateAchievements(
-  facts: CampaignFacts,
+  facts: AchievementFacts,
   player: AchievementPlayerSnapshot,
 ): AchievementProgress[] {
   return ACHIEVEMENTS.map((def) => {

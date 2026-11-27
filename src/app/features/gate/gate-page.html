@@ -1,0 +1,170 @@
+<section class="page">
+  <header class="gate-hero">
+    <div class="portal" aria-hidden="true">
+      <span class="portal__ring"></span>
+      <span class="portal__ring portal__ring--2"></span>
+      <span class="portal__ring portal__ring--3"></span>
+      <span class="portal__core"></span>
+    </div>
+    <div class="gate-hero__text">
+      <p class="eyebrow">The Digital Gate</p>
+      <h2>Battle. Explore. Digivolve.</h2>
+      <p class="muted">Every battle is yours to command: pick moves, exploit the attribute triangle, charge DigiSoul and warp-digivolve.</p>
+    </div>
+  </header>
+
+  <!-- Squad -->
+  <article class="squad panel">
+    <div class="squad__head">
+      <div>
+        <p class="eyebrow">Your squad</p>
+        <strong class="squad__power">⚡ {{ squadPower() }}</strong>
+      </div>
+      <a class="btn btn--ghost btn--sm" routerLink="/roster">Edit squad</a>
+    </div>
+    <div class="squad__list">
+      @for (m of squad(); track m.owned.uid) {
+        @if (m.entry; as e) {
+          <a class="squad__mon" [routerLink]="['/roster', m.owned.uid]">
+            <digi-sprite [dexId]="e.id" [image]="e.image" [alt]="m.name" [size]="72" />
+            <strong>{{ m.name }}</strong>
+            <span>Lv {{ m.owned.level }}</span>
+          </a>
+        }
+      }
+      @for (slot of emptySlots(); track slot) {
+        <a class="squad__mon squad__mon--empty" routerLink="/roster" aria-label="Add a squad member">
+          <span>+</span>
+        </a>
+      }
+    </div>
+  </article>
+
+  <div class="modes">
+    <!-- Gate run -->
+    <article class="mode mode--run">
+      <div class="mode__art" aria-hidden="true">🌀</div>
+      <div class="mode__body">
+        <p class="eyebrow">Roguelite</p>
+        <h3>Gate Run</h3>
+        <p>3 acts through real Digimon fields. Branching paths, events, shops, elites and bosses. Your squad can digivolve mid-run.</p>
+        <ul class="mode__facts">
+          <li>🗺️ Branching map</li>
+          <li>✨ Run digivolution</li>
+          <li>🗝️ Gate Keys on clear</li>
+        </ul>
+      </div>
+      <button class="btn btn--primary btn--lg" type="button" (click)="startRun('standard')" [disabled]="!squad().length">
+        {{ activeRun() ? 'Continue run' : 'Enter the Gate' }}
+      </button>
+    </article>
+
+    <!-- Daily gate -->
+    <article class="mode mode--daily" [class.mode--done]="daily().dailyGateCleared">
+      <div class="mode__art" aria-hidden="true">📅</div>
+      <div class="mode__body">
+        <p class="eyebrow">Daily</p>
+        <h3>Daily Gate</h3>
+        <p>One act, the same map for every tamer today. Double rewards.</p>
+      </div>
+      <button
+        class="btn btn--gold"
+        type="button"
+        (click)="startRun('daily')"
+        [disabled]="daily().dailyGateCleared || activeRun() || !squad().length"
+      >
+        {{ daily().dailyGateCleared ? 'Cleared ✓' : 'Play daily' }}
+      </button>
+    </article>
+
+    <!-- Quick battle -->
+    <article class="mode mode--quick">
+      <div class="mode__art" aria-hidden="true">⚔️</div>
+      <div class="mode__body">
+        <p class="eyebrow">Instant</p>
+        <h3>Quick Battle</h3>
+        <p>Face wild Digimon matched to your squad. Earn XP, bits and fragments.</p>
+      </div>
+      <button class="btn" type="button" (click)="quick()" [disabled]="!squad().length">Find a battle</button>
+    </article>
+
+    <!-- Weekly boss -->
+    <article class="mode mode--boss" [class.mode--done]="weeklyDone()">
+      @if (boss(); as b) {
+        <div class="mode__boss">
+          <digi-sprite [dexId]="b.id" [image]="b.image" [alt]="bossSeen() ? b.name : 'Unknown boss'" [mode]="bossSeen() ? 'full' : 'silhouette'" [size]="110" />
+        </div>
+        <div class="mode__body">
+          <p class="eyebrow">Weekly boss · Lv {{ bossLevel() }}</p>
+          <h3>{{ bossSeen() ? b.name : '??? Mega' }}</h3>
+          <p>A Mega-level threat. Defeat it once this week for 250 bits, Gate Keys and a rare digivolution item.</p>
+        </div>
+        <button class="btn btn--danger" type="button" (click)="weekly()" [disabled]="weeklyDone() || !squad().length">
+          {{ weeklyDone() ? 'Defeated ✓' : 'Challenge' }}
+        </button>
+      }
+    </article>
+  </div>
+
+  <!-- Protocols -->
+  <article class="panel">
+    <div class="proto-head">
+      <h3 class="section-title">Tamer Protocols</h3>
+      <span class="chip chip--gold">🗝️ {{ gateKeys() }} Gate Keys</span>
+    </div>
+    <p class="soft">Permanent upgrades for Gate runs. Earn Gate Keys by clearing runs and weekly bosses.</p>
+    <div class="protocols">
+      @for (p of protocols; track p.id) {
+        <div class="proto">
+          <span class="proto__icon" aria-hidden="true">{{ p.icon }}</span>
+          <div class="proto__body">
+            <strong>{{ p.name }}</strong>
+            <small>{{ p.description }}</small>
+            <span class="proto__pips" [attr.aria-label]="'Level ' + level(p.id) + ' of ' + p.max">
+              @for (i of pips(p.max); track i) {
+                <i [class.on]="i < level(p.id)"></i>
+              }
+            </span>
+          </div>
+          <button class="btn btn--sm" type="button" (click)="buy(p.id)" [disabled]="level(p.id) >= p.max || gateKeys() < level(p.id) + 1">
+            {{ level(p.id) >= p.max ? 'MAX' : '🗝️ ' + (level(p.id) + 1) }}
+          </button>
+        </div>
+      }
+    </div>
+  </article>
+
+  <!-- Triangle explainer -->
+  <article class="panel triangle">
+    <svg viewBox="0 0 220 190" class="triangle__svg" role="img" aria-label="Vaccine beats Virus, Virus beats Data, Data beats Vaccine">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="currentColor" />
+        </marker>
+      </defs>
+      <g class="tri-lines" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#arrow)">
+        <path d="M95,40 L45,135" />
+        <path d="M62,155 L158,155" />
+        <path d="M175,135 L125,40" />
+      </g>
+      <g font-family="var(--font-display)" font-weight="700" font-size="13" text-anchor="middle">
+        <circle cx="110" cy="25" r="22" fill="var(--color-vaccine)" opacity="0.18" />
+        <text x="110" y="30" fill="var(--color-vaccine)">Vaccine</text>
+        <circle cx="35" cy="160" r="22" fill="var(--color-virus)" opacity="0.18" />
+        <text x="35" y="165" fill="var(--color-virus)">Virus</text>
+        <circle cx="185" cy="160" r="22" fill="var(--color-data)" opacity="0.18" />
+        <text x="185" y="165" fill="var(--color-data)">Data</text>
+      </g>
+    </svg>
+    <div>
+      <h3>The attribute triangle</h3>
+      <p class="muted">
+        Vaccine beats Virus, Virus beats Data, Data beats Vaccine — for <strong>1.5× damage</strong>. Free and Variable
+        are neutral. Elements stack on top: Fire burns Nature, Water douses Fire, Light and Dark cancel out.
+      </p>
+      <p class="soft">
+        Wins: {{ stats().battlesWon }} · Runs cleared: {{ stats().runsCleared }} · Deepest run: {{ stats().bestRunDepth }} nodes
+      </p>
+    </div>
+  </article>
+</section>

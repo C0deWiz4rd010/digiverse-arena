@@ -1,151 +1,172 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { GameService } from '../../core/game/game.service';
+import { DexIndexService } from '../../core/dex/dex-index.service';
+import { NAV_SECONDARY, NAV_TABS } from '../nav-items';
 
-interface NavItem {
-  path: string;
-  label: string;
-  icon: string;
-}
-
-interface NavGroup {
-  title: string;
-  items: NavItem[];
-}
-
-/** Desktop sidebar navigation, grouped into clear sections (hidden on mobile). */
+/** Desktop sidebar: same primary tabs as mobile plus secondary links and a dex progress meter. */
 @Component({
   selector: 'app-sidebar',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, RouterLinkActive],
   template: `
-    <nav class="sidebar" aria-label="Sections">
-      <a
-        class="sidebar__item"
-        routerLink="/"
-        routerLinkActive="sidebar__item--active"
-        [routerLinkActiveOptions]="{ exact: true }"
-      >
-        <span class="sidebar__icon" aria-hidden="true">🏠</span>
-        <span class="sidebar__label">Home</span>
-      </a>
-
-      @for (group of groups; track group.title) {
-        <div class="sidebar__group">
-          <p class="sidebar__group-title">{{ group.title }}</p>
-          @for (item of group.items; track item.path) {
-            <a class="sidebar__item" [routerLink]="item.path" routerLinkActive="sidebar__item--active">
-              <span class="sidebar__icon" aria-hidden="true">{{ item.icon }}</span>
-              <span class="sidebar__label">{{ item.label }}</span>
-            </a>
+    <nav class="side" aria-label="Sections">
+      @for (tab of tabs; track tab.path) {
+        <a
+          class="side__item"
+          [class.side__item--gate]="tab.center"
+          [routerLink]="tab.path"
+          routerLinkActive="side__item--active"
+          [routerLinkActiveOptions]="{ exact: tab.path === '/' }"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="tab.iconPath" /></svg>
+          <span>{{ tab.label }}</span>
+          @if (tab.path === '/roster' && evoReady()) {
+            <span class="side__badge">{{ evoReady() }}</span>
           }
-        </div>
+        </a>
       }
 
-      <div class="sidebar__group">
-        <a class="sidebar__item" routerLink="/profile" routerLinkActive="sidebar__item--active">
-          <span class="sidebar__icon" aria-hidden="true">🧬</span>
-          <span class="sidebar__label">Profile</span>
+      <p class="side__group">More</p>
+      @for (link of secondary; track link.path) {
+        <a class="side__item side__item--small" [routerLink]="link.path" routerLinkActive="side__item--active">
+          <span class="side__emoji" aria-hidden="true">{{ link.icon }}</span>
+          <span>{{ link.label }}</span>
         </a>
-        <a class="sidebar__item" routerLink="/settings" routerLinkActive="sidebar__item--active">
-          <span class="sidebar__icon" aria-hidden="true">⚙️</span>
-          <span class="sidebar__label">Settings</span>
-        </a>
+      }
+
+      <div class="side__progress">
+        <div class="side__progress-head">
+          <span class="eyebrow">DigiDex</span>
+          <strong>{{ owned() }} / {{ total() }}</strong>
+        </div>
+        <div class="meter" [style.--value]="pct() + '%'"></div>
+        <span class="soft">{{ seen() }} seen · {{ pct() }}% owned</span>
       </div>
     </nav>
   `,
   styles: `
-    .sidebar {
+    .side {
       display: none;
     }
     @media (min-width: 1024px) {
-      .sidebar {
+      .side {
         display: flex;
         flex-direction: column;
-        gap: var(--space-1);
-        padding: var(--space-4) var(--space-2);
+        gap: 4px;
+        padding: var(--space-5) var(--space-2) var(--space-6);
       }
     }
-    .sidebar__group {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      margin-top: var(--space-4);
-    }
-    .sidebar__group-title {
-      margin: 0 0 var(--space-1);
-      padding: 0 var(--space-3);
-      font-size: 0.66rem;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--text-soft);
-    }
-    .sidebar__item {
+    .side__item {
+      position: relative;
       display: flex;
       align-items: center;
       gap: var(--space-3);
-      padding: var(--space-3);
+      min-height: 46px;
+      padding: 0 var(--space-3);
       border-radius: var(--radius-md);
       color: var(--text-muted);
-      text-decoration: none;
-      font-size: 0.9rem;
-      transition:
-        background 0.18s ease,
-        color 0.18s ease;
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: var(--text-base);
+      transition: background var(--dur-fast) ease, color var(--dur-fast) ease;
     }
-    .sidebar__item:hover {
-      background: var(--color-surface-glass);
+    .side__item:hover {
+      background: var(--color-surface-hover);
       color: var(--text-main);
     }
-    .sidebar__item--active {
-      background: color-mix(in srgb, var(--color-primary-500) 14%, transparent);
-      color: var(--color-primary-400);
+    .side__item svg {
+      width: 22px;
+      height: 22px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
-    .sidebar__icon {
-      width: 1.5rem;
+    .side__item--active {
+      color: var(--text-main);
+      background: linear-gradient(90deg, color-mix(in srgb, var(--color-primary-500) 22%, transparent), transparent);
+    }
+    .side__item--active::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 10px;
+      bottom: 10px;
+      width: 3px;
+      border-radius: 3px;
+      background: var(--color-primary-500);
+      box-shadow: 0 0 10px var(--color-primary-500);
+    }
+    .side__item--gate {
+      margin: var(--space-2) 0;
+      color: #fff;
+      background: linear-gradient(135deg, color-mix(in srgb, var(--color-primary-500) 65%, transparent), color-mix(in srgb, var(--color-secondary-500) 65%, transparent));
+      box-shadow: 0 10px 24px -14px var(--color-primary-glow);
+    }
+    .side__item--gate:hover {
+      color: #fff;
+      filter: brightness(1.12);
+      background: linear-gradient(135deg, var(--color-primary-500), var(--color-secondary-500));
+    }
+    .side__item--small {
+      min-height: 38px;
+      font-size: var(--text-sm);
+    }
+    .side__emoji {
+      width: 22px;
       text-align: center;
-      font-size: 1rem;
-      line-height: 1;
+    }
+    .side__badge {
+      margin-left: auto;
+      min-width: 20px;
+      padding: 0 6px;
+      border-radius: var(--radius-pill);
+      background: var(--color-danger-500);
+      color: #fff;
+      font-size: 0.7rem;
+      line-height: 20px;
+      text-align: center;
+    }
+    .side__group {
+      margin: var(--space-5) 0 var(--space-1);
+      padding: 0 var(--space-3);
+      font-family: var(--font-pixel);
+      font-size: 0.6rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--text-soft);
+    }
+    .side__progress {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+      margin-top: var(--space-6);
+      padding: var(--space-4);
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border-soft);
+      background: var(--color-surface-glass);
+      font-size: var(--text-2xs);
+    }
+    .side__progress-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: var(--text-sm);
     }
   `,
 })
 export class Sidebar {
-  protected readonly groups: NavGroup[] = [
-    {
-      title: 'Explore',
-      items: [
-        { path: '/dex', label: 'DigiDex', icon: '📖' },
-        { path: '/fields', label: 'Fields', icon: '🌐' },
-        { path: '/skills', label: 'Skills', icon: '✨' },
-        { path: '/compare', label: 'Compare', icon: '⚖️' },
-      ],
-    },
-    {
-      title: 'Battle',
-      items: [
-        { path: '/arena', label: 'Arena', icon: '⚔️' },
-        { path: '/random-battle', label: 'Quick Battle', icon: '🎲' },
-        { path: '/rivals', label: 'Rivals', icon: '🎯' },
-        { path: '/tournaments', label: 'Tournaments', icon: '🏆' },
-        { path: '/expeditions', label: 'Expeditions', icon: '🧭' },
-      ],
-    },
-    {
-      title: 'Build',
-      items: [
-        { path: '/team-builder', label: 'Team', icon: '🛡️' },
-        { path: '/skill-forge', label: 'Skill Training', icon: '🔧' },
-        { path: '/nexus', label: 'Synergy', icon: '🔗' },
-        { path: '/collection', label: 'Collection', icon: '📁' },
-      ],
-    },
-    {
-      title: 'Fun',
-      items: [
-        { path: '/minigames', label: 'Mini-Games', icon: '🕹️' },
-        { path: '/achievements', label: 'Achievements', icon: '🏅' },
-        { path: '/shop', label: 'Shop', icon: '🛒' },
-      ],
-    },
-  ];
+  private readonly game = inject(GameService);
+  private readonly dex = inject(DexIndexService);
+  protected readonly tabs = NAV_TABS;
+  protected readonly secondary = NAV_SECONDARY;
+  protected readonly evoReady = this.game.digivolveReady;
+  protected readonly owned = this.game.ownedCount;
+  protected readonly seen = this.game.seenCount;
+  protected readonly total = this.dex.total;
+  protected readonly pct = computed(() =>
+    this.total() ? Math.round((this.owned() / this.total()) * 1000) / 10 : 0,
+  );
 }

@@ -1,471 +1,466 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnDestroy, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { DigimonRepository } from '../../core/repositories/digimon-repository';
+import { DexIndexService } from '../../core/dex/dex-index.service';
+import { byTier, type DexEntry } from '../../core/dex/dex-index';
+import { GameService } from '../../core/game/game.service';
 import { PlayerService } from '../../core/player/player.service';
 import { SettingsService } from '../../core/settings/settings.service';
 import { SoundService } from '../../core/feedback/sound.service';
 import { HapticsService } from '../../core/feedback/haptics.service';
-import { THEME_OPTIONS, type MotionMode, type ThemeId } from '../../core/settings/settings.model';
-import type { DigimonListItem } from '../../core/models/digimon';
+import { CinematicService } from '../../core/feedback/cinematic.service';
+import { mulberry32 } from '../../core/utils/seed';
 
-const FALLBACK_IMAGE = 'assets/placeholders/digimon-fallback.svg';
-const NAME_IDEAS = ['Nova', 'Rhea', 'Kaze', 'Orion', 'Vela', 'Juno', 'Zephyr', 'Echo', 'Riko', 'Sol'];
+const NAME_IDEAS = ['Nova', 'Rhea', 'Kaze', 'Orion', 'Vela', 'Juno', 'Zephyr', 'Echo', 'Riko', 'Sol', 'Takumi', 'Mira'];
+const SIGNAL_TEXT = 'A signal from the Digital World… A Digi-Egg is calling for a tamer. Will you answer?';
+const EGG_STYLES = [
+  { color: '#ffc23d', pattern: 'Sunburst' },
+  { color: '#4cc9ff', pattern: 'Tidal' },
+  { color: '#ff5fd2', pattern: 'Nebula' },
+  { color: '#3dffa8', pattern: 'Verdant' },
+  { color: '#b57bff', pattern: 'Arcane' },
+  { color: '#ff7a45', pattern: 'Ember' },
+];
 
-interface PartnerOption {
-  id: number;
-  name: string;
-  image: string;
+interface EggOption {
+  baby: DexEntry;
+  color: string;
+  pattern: string;
 }
 
+type Scene = 'signal' | 'name' | 'egg';
+
+/** First run: a cinematic "signal", tamer name, Digi-Egg choice and hatching. */
 @Component({
   selector: 'app-onboarding',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="onboard">
-      <div class="onboard__panel">
-        <div class="onboard__progress" aria-hidden="true">
-          @for (n of steps; track n) {
-            <span class="onboard__dot" [class.onboard__dot--on]="n <= step()"></span>
+    <div class="ob">
+      <div class="ob__stars" aria-hidden="true"></div>
+
+      <div class="ob__device">
+        <div class="ob__screen lcd-panel">
+          @switch (scene()) {
+            @case ('signal') {
+              <div class="ob__signal">
+                <div class="ob__radar" aria-hidden="true"><i></i><i></i><i></i></div>
+                <p class="ob__type" aria-live="polite">{{ typed() }}<span class="ob__caret">_</span></p>
+              </div>
+            }
+            @case ('name') {
+              <p class="ob__lcd-line">TAMER ID</p>
+              <p class="ob__lcd-name">{{ name() || '______' }}</p>
+            }
+            @case ('egg') {
+              <p class="ob__lcd-line">{{ chosen() === null ? 'CHOOSE AN EGG' : 'INCUBATING…' }}</p>
+              <div class="ob__lcd-eggs" aria-hidden="true">
+                @for (egg of eggs(); track egg.baby.id; let i = $index) {
+                  <span class="ob__px-egg" [class.ob__px-egg--on]="chosen() === i"></span>
+                }
+              </div>
+            }
           }
         </div>
+        <div class="ob__buttons" aria-hidden="true"><i></i><i></i><i></i></div>
+      </div>
 
-        <!-- Step 1: identity -->
-        @if (step() === 1) {
-          <header class="onboard__head">
-            <p class="onboard__eyebrow">Welcome, Tamer</p>
-            <h1 class="onboard__title">Boot your DigiVerse profile</h1>
-            <p class="onboard__lead">Pick a tamer name. You can change it any time in Settings.</p>
-          </header>
-          <label class="onboard__field">
-            <span class="onboard__label">Tamer name</span>
-            <input
-              class="onboard__input"
-              type="text"
-              maxlength="20"
-              [value]="name()"
-              (input)="onName($event)"
-              placeholder="Enter a name"
-              autocomplete="off"
-            />
-          </label>
-          <button type="button" class="onboard__ghost" (click)="rollName()">🎲 Suggest a name</button>
-          <div class="onboard__actions">
-            <button type="button" class="onboard__skip" (click)="skip()">Skip setup</button>
-            <button type="button" class="onboard__next" [disabled]="!name().trim()" (click)="go(2)">
-              Next
-            </button>
-          </div>
-        }
-
-        <!-- Step 2: partner -->
-        @if (step() === 2) {
-          <header class="onboard__head">
-            <p class="onboard__eyebrow">Step 2</p>
-            <h1 class="onboard__title">Choose your partner</h1>
-            <p class="onboard__lead">Your partner represents you across the DigiVerse.</p>
-          </header>
-          @if (loadingPartners()) {
-            <p class="onboard__muted">Scanning the network…</p>
-          } @else {
-            <div class="onboard__partners">
-              @for (option of partners(); track option.id) {
+      <section class="ob__panel">
+        @switch (scene()) {
+          @case ('signal') {
+            <p class="eyebrow">Incoming transmission</p>
+            <h1 class="ob__title">Become a Tamer</h1>
+            <p class="ob__lead">
+              Hatch a partner, raise it, and digivolve it along real evolution lines. Explore 1,488 Digimon, fight
+              in the Digital Gates and master the arcade.
+            </p>
+            <div class="ob__actions">
+              <button class="btn btn--primary btn--lg" type="button" (click)="toName()">Answer the call</button>
+              <button class="btn btn--ghost" type="button" (click)="skip()">Skip setup</button>
+            </div>
+          }
+          @case ('name') {
+            <p class="eyebrow">Step 1 / 2</p>
+            <h1 class="ob__title">What should we call you?</h1>
+            <label class="ob__field">
+              <span class="sr-only">Tamer name</span>
+              <input
+                class="input ob__input"
+                type="text"
+                maxlength="16"
+                placeholder="Tamer name"
+                autocomplete="off"
+                [value]="name()"
+                (input)="name.set($any($event.target).value)"
+                (keydown.enter)="toEggs()"
+              />
+            </label>
+            <div class="ob__actions">
+              <button class="btn btn--ghost" type="button" (click)="rollName()">🎲 Suggest</button>
+              <button class="btn btn--primary btn--lg" type="button" [disabled]="!name().trim()" (click)="toEggs()">
+                Continue
+              </button>
+            </div>
+          }
+          @case ('egg') {
+            <p class="eyebrow">Step 2 / 2</p>
+            <h1 class="ob__title">Choose your Digi-Egg</h1>
+            <p class="ob__lead">Each egg holds a different Fresh Digimon. Its future digivolutions are up to you.</p>
+            <div class="ob__eggs" role="radiogroup" aria-label="Digi-Eggs">
+              @for (egg of eggs(); track egg.baby.id; let i = $index) {
                 <button
                   type="button"
-                  class="onboard__partner"
-                  [class.onboard__partner--on]="partnerId() === option.id"
-                  (click)="pickPartner(option)"
+                  class="egg-card"
+                  role="radio"
+                  [attr.aria-checked]="chosen() === i"
+                  [class.egg-card--on]="chosen() === i"
+                  [style.--egg]="egg.color"
+                  (click)="choose(i)"
                 >
-                  <img [src]="option.image" [alt]="option.name" (error)="imgError($event)" loading="lazy" />
-                  <span>{{ option.name }}</span>
+                  <span class="egg-card__egg" aria-hidden="true"></span>
+                  <span class="egg-card__name">{{ egg.pattern }} Egg</span>
+                  <span class="egg-card__hint">{{ egg.baby.next.length }} evolution paths</span>
                 </button>
               }
             </div>
+            <div class="ob__actions">
+              <button class="btn btn--ghost" type="button" (click)="scene.set('name')">Back</button>
+              <button class="btn btn--gold btn--lg" type="button" [disabled]="chosen() === null || hatching()" (click)="hatch()">
+                🥚 Hatch!
+              </button>
+            </div>
           }
-          <button type="button" class="onboard__ghost" (click)="rerollPartners()">🔄 Show others</button>
-          <div class="onboard__actions">
-            <button type="button" class="onboard__skip" (click)="go(1)">Back</button>
-            <button type="button" class="onboard__next" [disabled]="partnerId() === null" (click)="go(3)">
-              Next
-            </button>
-          </div>
         }
-
-        <!-- Step 3: theme + motion -->
-        @if (step() === 3) {
-          <header class="onboard__head">
-            <p class="onboard__eyebrow">Step 3</p>
-            <h1 class="onboard__title">Make it yours</h1>
-            <p class="onboard__lead">Pick a neon theme and your motion comfort. Both live in Settings later.</p>
-          </header>
-          <span class="onboard__label">Theme</span>
-          <div class="onboard__themes">
-            @for (option of themes; track option.id) {
-              <button
-                type="button"
-                class="onboard__theme"
-                [class.onboard__theme--on]="theme() === option.id"
-                [style.--sw1]="option.swatch[0]"
-                [style.--sw2]="option.swatch[1]"
-                (click)="pickTheme(option.id)"
-              >
-                <span class="onboard__swatch" aria-hidden="true"></span>
-                <span class="onboard__themeName">{{ option.label }}</span>
-              </button>
-            }
-          </div>
-          <span class="onboard__label">Motion</span>
-          <div class="onboard__motion">
-            @for (option of motionOptions; track option.value) {
-              <button
-                type="button"
-                class="onboard__chip"
-                [class.onboard__chip--on]="motion() === option.value"
-                (click)="pickMotion(option.value)"
-              >
-                {{ option.label }}
-              </button>
-            }
-          </div>
-          <div class="onboard__actions">
-            <button type="button" class="onboard__skip" (click)="go(2)">Back</button>
-            <button type="button" class="onboard__next" (click)="finish()">Enter DigiVerse</button>
-          </div>
-        }
-      </div>
+      </section>
     </div>
   `,
   styles: `
     :host {
       display: block;
-      min-height: calc(100dvh - var(--topbar-height) - var(--bottom-nav-height));
     }
-    .onboard {
-      display: flex;
-      align-items: center;
-      justify-content: center;
+    .ob {
+      position: relative;
+      min-height: 100dvh;
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      gap: var(--space-8);
+      padding: max(var(--space-8), env(safe-area-inset-top)) var(--space-4) var(--space-10);
+      overflow: hidden;
+    }
+    @media (min-width: 900px) {
+      .ob {
+        grid-template-columns: auto minmax(0, 460px);
+        justify-content: center;
+        gap: var(--space-16);
+      }
+    }
+    .ob__stars {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background:
+        radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--color-primary-500) 20%, transparent), transparent 50%),
+        radial-gradient(1px 1px at 20% 30%, #fff, transparent),
+        radial-gradient(1px 1px at 70% 20%, #fff, transparent),
+        radial-gradient(1.5px 1.5px at 85% 70%, #9ff6ff, transparent),
+        radial-gradient(1px 1px at 35% 80%, #fff, transparent);
+      background-size: 100% 100%, 300px 300px, 260px 260px, 380px 380px, 220px 220px;
+      animation: drift-stars 60s linear infinite;
+    }
+    @keyframes drift-stars {
+      to { background-position: 0 0, 0 -300px, 0 -260px, 0 -380px, 0 -220px; }
+    }
+    /* Digivice device */
+    .ob__device {
+      position: relative;
+      width: min(78vw, 300px);
+      padding: 26px 26px 70px;
+      border-radius: 46% 46% 40% 40% / 30% 30% 24% 24%;
+      background:
+        radial-gradient(120% 80% at 30% 10%, rgba(255, 255, 255, 0.18), transparent 50%),
+        linear-gradient(160deg, var(--shell-a), var(--shell-b));
+      box-shadow:
+        0 30px 60px -20px rgba(0, 0, 0, 0.9),
+        inset 0 2px 0 rgba(255, 255, 255, 0.2),
+        inset 0 -6px 18px rgba(0, 0, 0, 0.5),
+        0 0 0 3px color-mix(in srgb, var(--shell-accent) 40%, transparent),
+        0 0 60px -10px var(--color-primary-glow);
+      animation: float-bob 5s ease-in-out infinite;
+    }
+    .ob__screen {
+      display: grid;
+      place-items: center;
+      aspect-ratio: 1;
       padding: var(--space-4);
-    }
-    .onboard__panel {
-      width: 100%;
-      max-width: 30rem;
-      padding: var(--space-6) var(--space-5) var(--space-5);
-      background: var(--color-surface-900);
-      border: 1px solid var(--border-soft);
-      border-radius: var(--radius-xl);
-      box-shadow: var(--shadow-neon-primary);
-    }
-    .onboard__progress {
-      display: flex;
-      gap: var(--space-2);
-      justify-content: center;
-      margin-bottom: var(--space-5);
-    }
-    .onboard__dot {
-      width: 2rem;
-      height: 4px;
-      border-radius: var(--radius-pill);
-      background: var(--border-soft);
-      transition: background 0.2s ease;
-    }
-    .onboard__dot--on {
-      background: var(--color-primary-400);
-    }
-    .onboard__head {
-      margin-bottom: var(--space-4);
       text-align: center;
     }
-    .onboard__eyebrow {
-      margin: 0 0 var(--space-1);
-      font-family: var(--font-mono);
-      font-size: var(--text-2xs);
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
-      color: var(--color-primary-400);
+    .ob__buttons {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 22px;
+      display: flex;
+      justify-content: center;
+      gap: 18px;
     }
-    .onboard__title {
-      margin: 0 0 var(--space-2);
-      font-size: var(--text-xl);
+    .ob__buttons i {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #fff8, transparent 40%), var(--shell-accent);
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.4), 0 0 14px var(--color-primary-glow);
     }
-    .onboard__lead,
-    .onboard__muted {
+    .ob__signal {
+      display: grid;
+      gap: var(--space-3);
+      justify-items: center;
+    }
+    .ob__radar {
+      position: relative;
+      width: 64px;
+      height: 64px;
+    }
+    .ob__radar i {
+      position: absolute;
+      inset: 0;
+      border: 3px solid var(--lcd-ink);
+      border-radius: 50%;
+      animation: radar 1.8s ease-out infinite;
+      opacity: 0;
+    }
+    .ob__radar i:nth-child(2) { animation-delay: 0.6s; }
+    .ob__radar i:nth-child(3) { animation-delay: 1.2s; }
+    @keyframes radar {
+      from { transform: scale(0.2); opacity: 1; }
+      to { transform: scale(1.3); opacity: 0; }
+    }
+    .ob__type {
+      margin: 0;
+      font-size: 0.72rem;
+      line-height: 1.6;
+      min-height: 7.5em;
+    }
+    .ob__caret {
+      animation: blink 0.8s steps(1) infinite;
+    }
+    @keyframes blink {
+      50% { opacity: 0; }
+    }
+    .ob__lcd-line {
+      margin: 0;
+      font-size: 0.75rem;
+      letter-spacing: 0.1em;
+    }
+    .ob__lcd-name {
+      margin: var(--space-2) 0 0;
+      font-size: 1.4rem;
+      font-weight: 700;
+      word-break: break-all;
+    }
+    .ob__lcd-eggs {
+      display: flex;
+      gap: 14px;
+      margin-top: var(--space-4);
+    }
+    .ob__px-egg {
+      width: 28px;
+      height: 36px;
+      border-radius: 50% 50% 45% 45% / 60% 60% 40% 40%;
+      background: var(--lcd-ink-soft);
+    }
+    .ob__px-egg--on {
+      background: var(--lcd-ink);
+      animation: egg-wobble 0.4s ease-in-out infinite;
+    }
+    @keyframes egg-wobble {
+      25% { transform: rotate(-10deg); }
+      75% { transform: rotate(10deg); }
+    }
+    /* Panel */
+    .ob__panel {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+      width: 100%;
+      max-width: 460px;
+      animation: page-in var(--dur-slow) var(--ease-out) both;
+    }
+    .ob__title {
+      margin: 0;
+      font-size: var(--text-3xl);
+      background: linear-gradient(180deg, #fff, var(--color-primary-400));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .ob__lead {
       margin: 0;
       color: var(--text-muted);
-      font-size: var(--text-sm);
-      line-height: var(--leading-normal);
     }
-    .onboard__muted {
+    .ob__input {
+      min-height: 56px;
+      font-size: var(--text-lg);
+      font-family: var(--font-display);
       text-align: center;
-      padding: var(--space-6) 0;
+      letter-spacing: 0.06em;
     }
-    .onboard__field {
-      display: block;
-      margin: var(--space-4) 0 var(--space-2);
+    .ob__actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-3);
+      margin-top: var(--space-2);
     }
-    .onboard__label {
-      display: block;
-      margin-bottom: var(--space-2);
-      font-size: var(--text-xs);
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--text-soft);
+    .ob__actions .btn--lg {
+      flex: 1;
     }
-    .onboard__input {
-      width: 100%;
-      padding: var(--space-3);
-      background: var(--color-bg-900);
-      border: 1px solid var(--border-soft);
-      border-radius: var(--radius-md);
-      color: var(--text-main);
-      font-size: var(--text-base);
-    }
-    .onboard__input:focus-visible {
-      outline: 2px solid var(--color-primary-400);
-      outline-offset: 1px;
-    }
-    .onboard__ghost {
-      margin: var(--space-2) 0 0;
-      padding: var(--space-2) var(--space-3);
-      background: none;
-      border: 1px dashed var(--border-soft);
-      border-radius: var(--radius-md);
-      color: var(--text-muted);
-      font-size: var(--text-sm);
-      cursor: pointer;
-    }
-    .onboard__partners {
+    .ob__eggs {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: var(--space-2);
-      margin: var(--space-3) 0;
+      gap: var(--space-3);
     }
-    .onboard__partner {
+    .egg-card {
+      --egg: #ffc23d;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: var(--space-1);
-      padding: var(--space-2);
-      background: var(--color-surface-glass);
-      border: 1px solid var(--border-soft);
-      border-radius: var(--radius-md);
-      color: var(--text-main);
-      font-size: var(--text-2xs);
-      cursor: pointer;
-      transition:
-        border-color 0.18s ease,
-        transform 0.18s ease;
-    }
-    .onboard__partner img {
-      width: 100%;
-      aspect-ratio: 1;
-      object-fit: contain;
-    }
-    .onboard__partner--on {
-      border-color: var(--color-primary-400);
-      box-shadow: var(--shadow-neon-primary);
-    }
-    .onboard__partner:active {
-      transform: scale(0.97);
-    }
-    .onboard__themes {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
       gap: var(--space-2);
-      margin-bottom: var(--space-4);
-    }
-    .onboard__theme {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      padding: var(--space-2);
-      background: var(--color-surface-glass);
+      padding: var(--space-4) var(--space-2);
+      border-radius: var(--radius-lg);
       border: 1px solid var(--border-soft);
-      border-radius: var(--radius-md);
-      color: var(--text-main);
-      font-size: var(--text-xs);
+      background: var(--color-surface-800);
       cursor: pointer;
+      transition: transform var(--dur-med) var(--ease-spring), border-color var(--dur-fast) ease, box-shadow var(--dur-med) ease;
     }
-    .onboard__theme--on {
-      border-color: var(--color-primary-400);
+    .egg-card:hover {
+      transform: translateY(-4px);
     }
-    .onboard__swatch {
-      width: 1.6rem;
-      height: 1.6rem;
-      border-radius: var(--radius-sm);
-      background: linear-gradient(135deg, var(--sw1), var(--sw2));
-      flex-shrink: 0;
+    .egg-card--on {
+      border-color: var(--egg);
+      box-shadow: 0 0 0 1px var(--egg), 0 16px 40px -16px var(--egg);
+      background: color-mix(in srgb, var(--egg) 10%, var(--color-surface-800));
     }
-    .onboard__motion {
-      display: flex;
-      gap: var(--space-2);
-      margin-bottom: var(--space-5);
+    .egg-card__egg {
+      width: 62px;
+      aspect-ratio: 0.78;
+      border-radius: 50% 50% 46% 46% / 60% 60% 40% 40%;
+      background:
+        radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.75), transparent 24%),
+        repeating-radial-gradient(circle at 50% 120%, transparent 0 7px, rgba(255, 255, 255, 0.18) 7px 11px),
+        radial-gradient(circle at 70% 75%, color-mix(in srgb, var(--egg) 55%, black), transparent 60%),
+        var(--egg);
+      box-shadow: 0 10px 24px -8px var(--egg);
     }
-    .onboard__chip {
-      flex: 1;
-      padding: var(--space-2);
-      background: var(--color-surface-glass);
-      border: 1px solid var(--border-soft);
-      border-radius: var(--radius-pill);
-      color: var(--text-muted);
-      font-size: var(--text-xs);
-      cursor: pointer;
+    .egg-card--on .egg-card__egg {
+      animation: egg-wobble 0.6s ease-in-out infinite;
     }
-    .onboard__chip--on {
-      border-color: var(--color-primary-400);
-      color: var(--color-primary-400);
-    }
-    .onboard__actions {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: var(--space-3);
-      margin-top: var(--space-4);
-    }
-    .onboard__skip {
-      background: none;
-      border: none;
-      color: var(--text-soft);
-      font-size: var(--text-sm);
-      cursor: pointer;
-      min-height: 44px;
-      padding: 0 var(--space-2);
-    }
-    .onboard__next {
-      flex: 1;
-      max-width: 14rem;
-      min-height: 44px;
-      padding: var(--space-3) var(--space-5);
-      background: linear-gradient(120deg, var(--color-primary-500), var(--color-secondary-500));
-      border: none;
-      border-radius: var(--radius-md);
-      color: #04121c;
+    .egg-card__name {
+      font-family: var(--font-display);
       font-weight: 700;
       font-size: var(--text-sm);
-      cursor: pointer;
     }
-    .onboard__next:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
+    .egg-card__hint {
+      font-size: var(--text-2xs);
+      color: var(--text-soft);
     }
   `,
 })
-export class OnboardingPage {
-  private readonly repo = inject(DigimonRepository);
+export class OnboardingPage implements OnDestroy {
+  private readonly router = inject(Router);
+  private readonly dex = inject(DexIndexService);
+  private readonly game = inject(GameService);
   private readonly player = inject(PlayerService);
   private readonly settings = inject(SettingsService);
   private readonly sound = inject(SoundService);
   private readonly haptics = inject(HapticsService);
-  private readonly router = inject(Router);
+  private readonly cinematic = inject(CinematicService);
+  private typer: ReturnType<typeof setInterval> | null = null;
 
-  protected readonly steps = [1, 2, 3];
-  protected readonly themes = THEME_OPTIONS;
-  protected readonly motionOptions: { value: MotionMode; label: string }[] = [
-    { value: 'full', label: 'Full' },
-    { value: 'reduced', label: 'Reduced' },
-    { value: 'off', label: 'Off' },
-  ];
+  protected readonly scene = signal<Scene>('signal');
+  protected readonly typed = signal('');
+  protected readonly name = signal(this.player.profile().tamerName === 'Guest Tamer' ? '' : this.player.profile().tamerName);
+  protected readonly chosen = signal<number | null>(null);
+  protected readonly hatching = signal(false);
 
-  protected readonly step = signal(1);
-  protected readonly name = signal(NAME_IDEAS[Math.floor(Math.random() * NAME_IDEAS.length)]);
-  protected readonly partners = signal<PartnerOption[]>([]);
-  protected readonly loadingPartners = signal(false);
-  protected readonly partnerId = signal<number | null>(null);
-  protected readonly partnerName = signal('');
-  protected readonly theme = signal<ThemeId>(this.settings.theme());
-  protected readonly motion = signal<MotionMode>(this.settings.motion());
+  protected readonly eggs = computed<EggOption[]>(() => {
+    const index = this.dex.index();
+    if (!index) return [];
+    const rng = mulberry32(this.player.profile().avatarSeed || 1);
+    const babies = byTier(index, 0).filter((b) => b.next.length > 0);
+    const picks: DexEntry[] = [];
+    const pool = [...babies];
+    while (picks.length < 3 && pool.length) picks.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+    const styles = [...EGG_STYLES].sort(() => rng() - 0.5);
+    return picks.map((baby, i) => ({ baby, ...styles[i] }));
+  });
 
-  protected readonly selectedPartner = computed(() =>
-    this.partners().find((option) => option.id === this.partnerId()) ?? null,
-  );
+  constructor() {
+    let i = 0;
+    const instant = this.settings.motion() === 'off';
+    if (instant) {
+      this.typed.set(SIGNAL_TEXT);
+    } else {
+      this.typer = setInterval(() => {
+        i++;
+        this.typed.set(SIGNAL_TEXT.slice(0, i));
+        if (i % 3 === 0) this.sound.play('tick');
+        if (i >= SIGNAL_TEXT.length && this.typer) clearInterval(this.typer);
+      }, 38);
+    }
+  }
 
-  protected onName(event: Event): void {
-    this.name.set((event.target as HTMLInputElement).value);
+  ngOnDestroy(): void {
+    if (this.typer) clearInterval(this.typer);
+  }
+
+  protected toName(): void {
+    this.sound.play('select');
+    this.scene.set('name');
   }
 
   protected rollName(): void {
-    this.feedbackTap();
     this.name.set(NAME_IDEAS[Math.floor(Math.random() * NAME_IDEAS.length)]);
+    this.sound.play('tap');
   }
 
-  protected go(step: number): void {
-    this.feedbackTap();
-    this.step.set(step);
-    if (step === 2 && this.partners().length === 0) void this.loadPartners();
-  }
-
-  protected pickPartner(option: PartnerOption): void {
+  protected toEggs(): void {
+    if (!this.name().trim()) return;
     this.sound.play('select');
-    this.haptics.vibrate('select');
-    this.partnerId.set(option.id);
-    this.partnerName.set(option.name);
+    this.scene.set('egg');
   }
 
-  protected rerollPartners(): void {
-    this.feedbackTap();
-    void this.loadPartners();
-  }
-
-  protected pickTheme(theme: ThemeId): void {
+  protected choose(i: number): void {
+    this.chosen.set(i);
     this.sound.play('select');
-    this.haptics.vibrate('select');
-    this.theme.set(theme);
-    this.settings.setTheme(theme); // live preview
+    this.haptics.tap();
   }
 
-  protected pickMotion(motion: MotionMode): void {
-    this.feedbackTap();
-    this.motion.set(motion);
-    this.settings.setMotion(motion); // live preview
-  }
-
-  protected async finish(): Promise<void> {
-    this.sound.play('success');
-    this.haptics.vibrate('success');
-    this.settings.setMotion(this.motion());
+  protected async hatch(): Promise<void> {
+    const i = this.chosen();
+    const egg = i === null ? null : this.eggs()[i];
+    if (!egg) return;
+    this.hatching.set(true);
     await this.player.createProfile({
       tamerName: this.name(),
-      partnerId: this.partnerId(),
-      partnerName: this.partnerName(),
-      theme: this.theme(),
+      partnerId: egg.baby.id,
+      partnerName: egg.baby.name,
+      theme: this.settings.theme(),
     });
+    this.game.addDigimon(egg.baby.id, 'hatch');
+    await this.game.flush();
+    await this.cinematic.play({ kind: 'hatch', to: egg.baby, egg: egg.color });
     void this.router.navigate(['/']);
   }
 
   protected async skip(): Promise<void> {
-    await this.player.skipOnboarding();
+    await this.dex.load().catch(() => null);
+    const egg = this.eggs()[0];
+    await this.player.createProfile({
+      tamerName: this.name() || 'Tamer',
+      partnerId: egg?.baby.id ?? null,
+      partnerName: egg?.baby.name ?? '',
+      theme: this.settings.theme(),
+    });
+    if (egg) this.game.addDigimon(egg.baby.id, 'hatch');
+    await this.game.flush();
     void this.router.navigate(['/']);
-  }
-
-  protected imgError(event: Event): void {
-    const img = event.target as HTMLImageElement;
-    if (img.src !== FALLBACK_IMAGE) img.src = FALLBACK_IMAGE;
-  }
-
-  private async loadPartners(): Promise<void> {
-    this.loadingPartners.set(true);
-    try {
-      const page = Math.floor(Math.random() * 90);
-      const result = await this.repo.getDigimonList({ page, pageSize: 12 });
-      const options = result.items
-        .filter((item: DigimonListItem) => Boolean(item.image))
-        .slice(0, 6)
-        .map((item: DigimonListItem) => ({ id: item.id, name: item.name, image: item.image || FALLBACK_IMAGE }));
-      this.partners.set(options.length ? options : this.partners());
-    } catch {
-      this.partners.set([]);
-    } finally {
-      this.loadingPartners.set(false);
-    }
-  }
-
-  private feedbackTap(): void {
-    this.sound.tap();
-    this.haptics.tap();
   }
 }

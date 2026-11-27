@@ -1,0 +1,186 @@
+<section class="page">
+  <header class="hello">
+    <p class="eyebrow">{{ greeting() }}{{ profile().tamerName }}</p>
+    <h2 class="hello__title">Your Digivice</h2>
+  </header>
+
+  @if (partner() && entry(); as e) {
+    <div class="home-hero">
+      <!-- The Digivice -->
+      <div class="device" [attr.data-mood]="mood()">
+        <div class="device__antenna" aria-hidden="true"></div>
+        <div class="device__bezel">
+          <button class="device__lcd lcd-panel" #lcd type="button" (click)="training() ? stopTrain() : poke()"
+            [attr.aria-label]="training() ? 'Stop the training needle' : 'Poke ' + name()">
+            <span class="lcd__status">
+              <span>LV{{ partner()!.level }}</span>
+              <span class="lcd__hearts" aria-hidden="true">
+                @for (h of hearts(); track $index) {
+                  <i [class]="'h h--' + h"></i>
+                }
+              </span>
+            </span>
+            <span class="lcd__stage">
+              <span class="lcd__mon">
+                <digi-sprite class="lcd__sprite" [dexId]="e.id" [image]="e.image" [alt]="e.name" mode="pixel" [pixels]="40" size="100%" />
+              </span>
+              @if (speech()) {
+                <span class="lcd__bubble">{{ speech() }}</span>
+              }
+              @if (mood() === 'eat') {
+                <span class="lcd__food" aria-hidden="true">🍖</span>
+              }
+            </span>
+            @if (training()) {
+              <span class="lcd__meter" aria-hidden="true">
+                <span class="lcd__zone"></span>
+                <span class="lcd__needle"></span>
+              </span>
+              <span class="lcd__hint">TAP TO STRIKE!</span>
+            } @else if (trainResult()) {
+              <span class="lcd__hint lcd__hint--pop">{{ trainResult() }}</span>
+            } @else {
+              <span class="lcd__hint">{{ name() | uppercase }}</span>
+            }
+          </button>
+        </div>
+        <div class="device__controls">
+          <button class="device__btn" type="button" (click)="startTrain()" [disabled]="left('train') === 0 || training()">
+            <span class="device__cap">🥊</span>
+            <span class="device__label">Train <small>{{ left('train') }}/{{ careLimit }}</small></span>
+          </button>
+          <button class="device__btn" type="button" (click)="feed()" [disabled]="left('feed') === 0">
+            <span class="device__cap">🍖</span>
+            <span class="device__label">Feed <small>{{ left('feed') }}/{{ careLimit }}</small></span>
+          </button>
+          <button class="device__btn" type="button" (click)="play()">
+            <span class="device__cap">🎮</span>
+            <span class="device__label">Play <small>{{ left('play') }}/{{ careLimit }}</small></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Partner info -->
+      <article class="partner panel">
+        <div class="partner__head">
+          <div>
+            <p class="eyebrow">Partner</p>
+            <h3 class="partner__name">{{ name() }}</h3>
+            <p class="partner__stage">{{ stage() }}</p>
+          </div>
+          <span class="chip" [class]="'chip chip--' + (e.attribute | lowercase)">{{ e.attribute }}</span>
+        </div>
+
+        <div class="partner__stats">
+          <div class="stat">
+            <span class="stat__label">Level</span>
+            <strong class="stat__value">{{ partner()!.level }}</strong>
+            <div class="meter" [style.--value]="xpPct() + '%'"></div>
+            <span class="stat__sub">{{ partner()!.xp }} / {{ partner()!.level >= 50 ? 'MAX' : xpPct() + '%' }}</span>
+          </div>
+          <div class="stat">
+            <span class="stat__label">Bond</span>
+            <strong class="stat__value">{{ partner()!.bond }}</strong>
+            <div class="meter" style="--meter: var(--color-virus)" [style.--value]="partner()!.bond + '%'"></div>
+            <span class="stat__sub">Feed &amp; play to grow</span>
+          </div>
+          <div class="stat">
+            <span class="stat__label">Power</span>
+            <strong class="stat__value stat__value--gold">{{ power() }}</strong>
+            <span class="stat__sub">Combat rating</span>
+          </div>
+        </div>
+
+        @if (evoReady(); as evo) {
+          <a class="evo-cta" [routerLink]="['/roster', partner()!.uid]">
+            <span class="evo-cta__glow" aria-hidden="true"></span>
+            <span class="evo-cta__icon">✨</span>
+            <span>
+              <strong>Ready to digivolve!</strong>
+              <small>{{ name() }} can become {{ evo.target.name }}</small>
+            </span>
+            <span aria-hidden="true">→</span>
+          </a>
+        } @else {
+          <div class="partner__actions">
+            <a class="btn btn--primary" routerLink="/gate">⚔️ Battle</a>
+            <a class="btn btn--ghost" [routerLink]="['/roster', partner()!.uid]">Partner details</a>
+          </div>
+        }
+      </article>
+    </div>
+  }
+
+  @if (run(); as r) {
+    @if (r.status === 'active') {
+      <a class="continue panel panel--glow" routerLink="/gate/run">
+        <span class="continue__icon">🌀</span>
+        <span class="continue__text">
+          <strong>Gate run in progress</strong>
+          <small>Act {{ r.act }} · {{ r.visited.length }} nodes cleared · {{ r.data }} Data</small>
+        </span>
+        <span class="btn btn--primary btn--sm">Continue</span>
+      </a>
+    }
+  }
+
+  <h3 class="section-title">Daily board</h3>
+  <div class="daily">
+    <article class="daily__card daily__card--wild">
+      <p class="eyebrow">Wild signal</p>
+      @if (wild(); as w) {
+        <div class="wild" [class.wild--scanning]="scanning()">
+          <digi-sprite [dexId]="w.id" [image]="w.image" [alt]="care().scanned ? w.name : 'Unknown signal'"
+            [mode]="care().scanned ? 'full' : 'silhouette'" [size]="96" />
+          <span class="wild__beam" aria-hidden="true"></span>
+        </div>
+        @if (care().scanned) {
+          <strong>{{ w.name }}</strong>
+          <span class="soft">Scanned today ✓</span>
+        } @else {
+          <strong>Unknown signal</strong>
+          <button class="btn btn--primary btn--sm" type="button" (click)="scanWild($event)" [disabled]="scanning()">
+            {{ scanning() ? 'Scanning…' : '📡 Scan' }}
+          </button>
+        }
+      }
+    </article>
+
+    <a class="daily__card" routerLink="/play/digidle" [class.daily__card--done]="digidleState().done">
+      <p class="eyebrow">Daily puzzle</p>
+      <span class="daily__big">🧩</span>
+      <strong>Digidle</strong>
+      <span class="soft">{{ digidleState().label }}</span>
+    </a>
+
+    <a class="daily__card" routerLink="/gate" [class.daily__card--done]="daily().dailyGateCleared">
+      <p class="eyebrow">Daily gate</p>
+      <span class="daily__big">🌀</span>
+      <strong>Daily Gate</strong>
+      <span class="soft">{{ daily().dailyGateCleared ? 'Cleared ✓' : '2× rewards today' }}</span>
+    </a>
+
+    <div class="daily__card daily__card--streak">
+      <p class="eyebrow">Login streak</p>
+      <span class="daily__big daily__flame">🔥</span>
+      <strong>{{ streak() }} day{{ streak() === 1 ? '' : 's' }}</strong>
+      <span class="soft">Come back tomorrow for more bits</span>
+    </div>
+  </div>
+
+  <h3 class="section-title">Arcade</h3>
+  <div class="arcade-strip">
+    @for (g of featuredGames; track g.id) {
+      <a class="arcade-tile" [routerLink]="['/play', g.id]" [style.--tile]="g.color">
+        <span class="arcade-tile__icon">{{ g.icon }}</span>
+        <strong>{{ g.title }}</strong>
+        <span>{{ g.tagline }}</span>
+      </a>
+    }
+    <a class="arcade-tile arcade-tile--more" routerLink="/play">
+      <span class="arcade-tile__icon">🕹️</span>
+      <strong>All games</strong>
+      <span>8 games · earn fragments</span>
+    </a>
+  </div>
+</section>

@@ -1,0 +1,195 @@
+@if (entry(); as e) {
+  <section class="page detail" [attr.data-attr]="e.attribute" [attr.data-rarity]="rarity()">
+    <nav class="crumbs" aria-label="Dex navigation">
+      <a routerLink="/dex" class="btn btn--ghost btn--sm">← DigiDex</a>
+      <span class="spacer"></span>
+      @if (neighbours().prev; as p) {
+        <a class="btn btn--ghost btn--sm btn--icon" [routerLink]="['/dex', p.id]" aria-label="Previous entry">‹</a>
+      }
+      @if (neighbours().next; as n) {
+        <a class="btn btn--ghost btn--sm btn--icon" [routerLink]="['/dex', n.id]" aria-label="Next entry">›</a>
+      }
+    </nav>
+
+    <header class="hero">
+      <div class="hero__art">
+        <span class="hero__ring" aria-hidden="true"></span>
+        <span class="hero__ring hero__ring--2" aria-hidden="true"></span>
+        <digi-sprite
+          class="hero__sprite"
+          [dexId]="e.id"
+          [image]="e.image"
+          [alt]="revealed() ? e.name : 'Unknown Digimon'"
+          [mode]="revealed() ? 'full' : 'silhouette'"
+          size="min(70vw, 320px)"
+        />
+      </div>
+
+      <div class="hero__info">
+        <p class="hero__no">#{{ e.id.toString().padStart(4, '0') }} · <span class="rarity">{{ rarity() }}</span></p>
+        <h1 class="hero__name">{{ revealed() ? e.name : '???' }}</h1>
+        <div class="row">
+          <span class="chip">{{ stage() }}</span>
+          @if (revealed()) {
+            <span [class]="'chip chip--' + e.attribute.toLowerCase()">{{ e.attribute }}</span>
+            @for (t of e.types; track t) {
+              <span class="chip">{{ t }}</span>
+            }
+            @if (e.xAntibody) {
+              <span class="chip chip--gold">X-Antibody</span>
+            }
+            @if (e.year) {
+              <span class="chip">Debut {{ e.year }}</span>
+            }
+          }
+        </div>
+
+        @if (!revealed()) {
+          <p class="muted">
+            Undiscovered. Encounter this Digimon in the Gates, the arcade or a wild signal to reveal its data — or turn on
+            spoilers in the DigiDex.
+          </p>
+        } @else if (description()) {
+          <p class="hero__desc">{{ description() }}</p>
+        } @else if (detailError()) {
+          <p class="soft">Description unavailable offline.</p>
+        } @else {
+          <p class="soft shimmer-text">Downloading data…</p>
+        }
+
+        <div class="collect panel">
+          @if (owned()) {
+            <div class="collect__owned">
+              <span class="collect__badge">✦ Owned</span>
+              <span class="soft">{{ fragments() }}/{{ cost() }} fragments for another copy</span>
+            </div>
+          } @else {
+            <div class="collect__row">
+              <span class="eyebrow">Data fragments</span>
+              <strong>{{ fragments() }} / {{ cost() }}</strong>
+            </div>
+            <div class="meter" [style.--value]="fragPct() + '%'" style="--meter: var(--color-accent-500)"></div>
+          }
+          <div class="row">
+            <button
+              class="btn btn--gold"
+              type="button"
+              [disabled]="fragments() < cost()"
+              (click)="digitize()"
+            >
+              🧩 Digitize{{ owned() ? ' copy' : '' }}
+            </button>
+            <button class="btn btn--ghost" type="button" [attr.aria-pressed]="favorite()" (click)="toggleFavorite()">
+              {{ favorite() ? '★ Favorite' : '☆ Favorite' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    @if (revealed()) {
+      <div class="cols">
+        <article class="panel">
+          <div class="panel-head">
+            <h3 class="section-title">Battle stats</h3>
+            <span class="power">⚡ {{ power() }} <small>at Lv {{ level() }}</small></span>
+          </div>
+          @if (stats(); as s) {
+            <digi-stat-radar [stats]="s" [compare]="compareStats()" />
+          }
+          <div class="compare">
+            @if (compareWith(); as c) {
+              <div class="compare__active">
+                <span class="compare__swatch" aria-hidden="true"></span>
+                Comparing with <strong>{{ c.name }}</strong>
+                <button class="btn btn--ghost btn--sm" type="button" (click)="compareWith.set(null)">✕</button>
+              </div>
+            } @else {
+              <label class="sr-only" for="compare-input">Compare with</label>
+              <input
+                id="compare-input"
+                class="input"
+                type="search"
+                placeholder="Compare with a discovered Digimon…"
+                [value]="compareQuery()"
+                (input)="compareQuery.set($any($event.target).value)"
+              />
+              @if (compareResults().length) {
+                <ul class="compare__results">
+                  @for (r of compareResults(); track r.id) {
+                    <li>
+                      <button type="button" (click)="pickCompare(r)">
+                        <digi-sprite [dexId]="r.id" [image]="r.image" [alt]="r.name" [size]="32" />
+                        {{ r.name }}
+                      </button>
+                    </li>
+                  }
+                </ul>
+              }
+            }
+          </div>
+        </article>
+
+        <article class="panel">
+          <h3 class="section-title">Moves</h3>
+          <ul class="moves">
+            @for (s of skills(); track s.id; let i = $index) {
+              <li class="move" [attr.data-kind]="s.kind">
+                <span class="move__el" [attr.title]="s.element">{{ elementIcons[s.element] }}</span>
+                <span class="move__body">
+                  <strong>{{ s.name }}</strong>
+                  <small>
+                    {{ s.kind === 'support' ? 'Heal & shield' : 'Power ' + s.power }} · {{ s.accuracy }}% ·
+                    {{ s.cooldown ? 'CD ' + s.cooldown : 'No cooldown' }}
+                    @if (s.status && s.kind !== 'support') {
+                      · {{ statusInfo[s.status.id].icon }} {{ statusInfo[s.status.id].label }}
+                    }
+                  </small>
+                  @if (i > 0 && skillTexts()[i - 1]?.description; as text) {
+                    <span class="move__desc">{{ text }}</span>
+                  }
+                </span>
+                <span class="move__tag">{{ s.kind }}</span>
+              </li>
+            }
+          </ul>
+        </article>
+      </div>
+    }
+
+    <article class="panel">
+      <h3 class="section-title">Evolution web</h3>
+      @if (graph().nodes.length > 1) {
+        <digi-evo-tree [graph]="graph()" [rootId]="e.id" [isKnown]="isKnown" [spoilers]="spoilers()" (selected)="goto($event)" />
+      } @else {
+        <p class="soft">No known evolutions.</p>
+      }
+    </article>
+
+    @if (fields().length) {
+      <article class="panel">
+        <h3 class="section-title">Native fields</h3>
+        <div class="fields">
+          @for (f of fields(); track f!.id) {
+            <div class="field">
+              @if (f!.image) {
+                <img [src]="f!.image" [alt]="f!.name" width="44" height="44" loading="lazy" />
+              }
+              <span>{{ f!.name }}</span>
+            </div>
+          }
+        </div>
+      </article>
+    }
+  </section>
+} @else {
+  <section class="page">
+    <div class="empty-note">
+      @if (!ready()) {
+        Loading the DigiDex…
+      } @else {
+        This Digimon does not exist in the DigiDex. <a routerLink="/dex">Back to the Dex</a>
+      }
+    </div>
+  </section>
+}

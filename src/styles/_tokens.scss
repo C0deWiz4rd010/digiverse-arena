@@ -1,63 +1,95 @@
 // ============================================================================
-// DigiVerse Arena — Design Tokens
-// Digital Monster Cyber UI: neon · holographic · glassmorphism · dark
+// DigiVerse Arena 2.0 — Design Tokens
+// Two skins share one token base:
+//   • holo — premium trading-card surfaces (Dex, Roster, Tamer)
+//   • lcd  — Digivice retro-future (Digivice home, battles, arcade)
 // ============================================================================
 
 :root {
-  // Backgrounds
-  --color-bg-950: #05070d;
-  --color-bg-900: #08111f;
-  --color-bg-800: #0d1b2e;
+  color-scheme: dark;
+
+  // Backgrounds (deep "digital sea")
+  --color-bg-950: #04060c;
+  --color-bg-900: #070c18;
+  --color-bg-800: #0c1426;
+  --color-bg-700: #121d36;
 
   // Surfaces
-  --color-surface-900: rgba(12, 22, 38, 0.88);
-  --color-surface-800: rgba(19, 35, 58, 0.76);
-  --color-surface-glass: rgba(255, 255, 255, 0.08);
+  --color-surface-900: rgba(10, 18, 34, 0.92);
+  --color-surface-800: rgba(16, 28, 52, 0.78);
+  --color-surface-700: rgba(26, 42, 74, 0.66);
+  --color-surface-glass: rgba(255, 255, 255, 0.055);
+  --color-surface-hover: rgba(255, 255, 255, 0.09);
 
   // Brand
   --color-primary-500: #00e5ff;
-  --color-primary-400: #37f3ff;
+  --color-primary-400: #5ff4ff;
+  --color-primary-glow: rgba(0, 229, 255, 0.45);
   --color-secondary-500: #8b5cf6;
-  --color-accent-500: #ffb703;
+  --color-accent-500: #ffc23d;
   --color-danger-500: #ff3b6b;
   --color-success-500: #35ff9e;
+  --color-warning-500: #ff9f1c;
 
-  // Attribute colors
-  --color-virus: #ff3b6b;
-  --color-vaccine: #37f3ff;
-  --color-data: #35ff9e;
-  --color-free: #ffb703;
-  --color-unknown: #aab4c4;
+  // Attributes
+  --color-vaccine: #4cc9ff;
+  --color-virus: #ff4d7d;
+  --color-data: #3dffa8;
+  --color-free: #ffc23d;
+  --color-variable: #c58bff;
+  --color-unknown: #94a3b8;
+
+  // Rarity (by stage)
+  --rarity-common: #9fb0c7;
+  --rarity-uncommon: #3dffa8;
+  --rarity-rare: #4cc9ff;
+  --rarity-epic: #b57bff;
+  --rarity-legendary: #ffc23d;
+  --rarity-mythic: #ff5fd2;
 
   // Text
-  --text-main: #f4f8ff;
-  --text-muted: #9fb0c7;
-  --text-soft: #6d7d96;
+  --text-main: #eef4ff;
+  --text-muted: #9fb0c9;
+  --text-soft: #67789a;
+  --text-inverse: #04060c;
 
   // Lines & glow
-  --border-soft: rgba(255, 255, 255, 0.12);
+  --border-soft: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.2);
   --shadow-neon-primary: 0 0 24px rgba(0, 229, 255, 0.35);
   --shadow-neon-purple: 0 0 28px rgba(139, 92, 246, 0.35);
+  --shadow-card: 0 18px 40px -18px rgba(0, 0, 0, 0.8), 0 2px 0 rgba(255, 255, 255, 0.04) inset;
+  --shadow-pop: 0 24px 60px -20px rgba(0, 0, 0, 0.9);
+
+  // LCD skin
+  --lcd-bg: #b7c7a4;
+  --lcd-bg-deep: #9fb28a;
+  --lcd-ink: #1b2a1d;
+  --lcd-ink-soft: rgba(27, 42, 29, 0.55);
+  --lcd-ghost: rgba(27, 42, 29, 0.09);
+  --lcd-glow: rgba(200, 255, 170, 0.35);
+  --shell-a: #2b3350;
+  --shell-b: #151a2c;
+  --shell-accent: var(--color-primary-500);
 
   // Typography
-  --font-display: 'Orbitron', 'Rajdhani', system-ui, sans-serif;
-  --font-body: 'Inter', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-display: 'Chakra Petch', 'Rajdhani', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-pixel: 'Silkscreen', 'Press Start 2P', ui-monospace, monospace;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', monospace;
 
-  // Fluid type scale (mobile-first: scales smoothly from phone to desktop)
-  --text-2xs: clamp(0.62rem, 0.6rem + 0.1vw, 0.68rem);
+  --text-2xs: clamp(0.64rem, 0.62rem + 0.1vw, 0.7rem);
   --text-xs: clamp(0.72rem, 0.69rem + 0.15vw, 0.8rem);
   --text-sm: clamp(0.82rem, 0.78rem + 0.2vw, 0.92rem);
-  --text-base: clamp(0.92rem, 0.88rem + 0.25vw, 1.02rem);
-  --text-lg: clamp(1.05rem, 0.98rem + 0.4vw, 1.24rem);
-  --text-xl: clamp(1.25rem, 1.12rem + 0.7vw, 1.6rem);
-  --text-2xl: clamp(1.5rem, 1.28rem + 1.1vw, 2.1rem);
-  --text-3xl: clamp(1.9rem, 1.55rem + 1.8vw, 2.9rem);
+  --text-base: clamp(0.94rem, 0.9rem + 0.25vw, 1.02rem);
+  --text-lg: clamp(1.06rem, 0.98rem + 0.4vw, 1.25rem);
+  --text-xl: clamp(1.28rem, 1.14rem + 0.7vw, 1.65rem);
+  --text-2xl: clamp(1.55rem, 1.3rem + 1.2vw, 2.2rem);
+  --text-3xl: clamp(2rem, 1.6rem + 2vw, 3.2rem);
+  --text-4xl: clamp(2.5rem, 1.9rem + 3vw, 4.4rem);
 
-  // Line heights
-  --leading-tight: 1.25;
+  --leading-tight: 1.15;
   --leading-normal: 1.55;
-  --leading-relaxed: 1.7;
 
   // Spacing
   --space-1: 0.25rem;
@@ -69,22 +101,32 @@
   --space-8: 2rem;
   --space-10: 2.5rem;
   --space-12: 3rem;
+  --space-16: 4rem;
 
   // Radius
-  --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.5rem;
-  --radius-xl: 0.75rem;
+  --radius-sm: 0.4rem;
+  --radius-md: 0.65rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.4rem;
   --radius-pill: 999px;
 
-  // Z-index scale
+  // Motion
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 140ms;
+  --dur-med: 280ms;
+  --dur-slow: 560ms;
+
+  // Z-index
   --z-nav: 100;
   --z-overlay: 200;
   --z-modal: 300;
+  --z-cinematic: 350;
   --z-toast: 400;
 
   // Layout
-  --bottom-nav-height: 4.25rem;
-  --topbar-height: 3.5rem;
-  --content-max-width: 1280px;
+  --bottom-nav-height: 4.6rem;
+  --topbar-height: 3.6rem;
+  --content-max-width: 1240px;
 }

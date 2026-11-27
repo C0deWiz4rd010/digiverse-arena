@@ -5,22 +5,40 @@ import {
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
-import { provideRouter } from '@angular/router';
+import {
+  provideRouter,
+  withComponentInputBinding,
+  withInMemoryScrolling,
+  withViewTransitions,
+} from '@angular/router';
 
 import { routes } from './app.routes';
 import { retryInterceptor } from './core/interceptors/retry.interceptor';
 import { SettingsService } from './core/settings/settings.service';
 import { PlayerService } from './core/player/player.service';
+import { GameService } from './core/game/game.service';
+import { DexIndexService } from './core/dex/dex-index.service';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideRouter(routes),
+    provideRouter(
+      routes,
+      withComponentInputBinding(),
+      withViewTransitions({ skipInitialTransition: true }),
+      withInMemoryScrolling({ scrollPositionRestoration: 'top' }),
+    ),
     provideHttpClient(withFetch(), withInterceptors([retryInterceptor])),
-    provideAppInitializer(() => {
+    provideAppInitializer(async () => {
       // Instantiate settings early so the chosen theme/motion apply before first paint.
       inject(SettingsService);
-      return inject(PlayerService).init();
+      const player = inject(PlayerService);
+      const game = inject(GameService);
+      const dex = inject(DexIndexService);
+      const index = dex.load().catch(() => null);
+      await player.init();
+      await game.init();
+      await index;
     }),
   ],
 };

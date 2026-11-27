@@ -1,315 +1,165 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { filter } from 'rxjs';
-import { GameProgressRepository } from '../../core/repositories/game-progress-repository';
-import { SoundService } from '../../core/feedback/sound.service';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { RouterLink, RouterLinkActive } from '@angular/router';
+import { GameService } from '../../core/game/game.service';
 import { HapticsService } from '../../core/feedback/haptics.service';
+import { NAV_TABS } from '../nav-items';
 
-interface NavItem {
-  path: string;
-  label: string;
-  icon: string;
-}
-
-interface NavGroup {
-  title: string;
-  items: NavItem[];
-}
-
-/** Mobile bottom navigation: 4 primary tabs + a "More" sheet for everything else. */
+/** Mobile bottom navigation: 4 tabs + a raised center "Gate" button. Hidden on desktop. */
 @Component({
   selector: 'app-bottom-nav',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, RouterLinkActive],
   template: `
-    <nav class="bottom-nav" aria-label="Primary">
-      @for (item of primary; track item.path) {
+    <nav class="nav" aria-label="Main">
+      @for (tab of tabs; track tab.path) {
         <a
-          class="bottom-nav__item"
-          [routerLink]="item.path"
-          routerLinkActive="bottom-nav__item--active"
-          [routerLinkActiveOptions]="{ exact: item.path === '/' }"
-          (click)="tap()"
+          class="nav__item"
+          [class.nav__item--center]="tab.center"
+          [routerLink]="tab.path"
+          routerLinkActive="nav__item--active"
+          [routerLinkActiveOptions]="{ exact: tab.path === '/' }"
+          (click)="haptics.tap()"
         >
-          <span class="bottom-nav__icon" aria-hidden="true">{{ item.icon }}</span>
-          <span class="bottom-nav__label">{{ item.label }}</span>
+          <span class="nav__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path [attr.d]="tab.iconPath" /></svg>
+            @if (badge(tab.path); as b) {
+              <span class="nav__badge">{{ b }}</span>
+            }
+          </span>
+          <span class="nav__label">{{ tab.label }}</span>
         </a>
       }
-      <button
-        type="button"
-        class="bottom-nav__item"
-        [class.bottom-nav__item--active]="menuOpen()"
-        (click)="toggleMenu()"
-        aria-label="More sections"
-      >
-        <span class="bottom-nav__icon" aria-hidden="true">
-          ☰
-          @if (claimable() > 0) {
-            <span class="bottom-nav__badge" [attr.aria-label]="claimable() + ' rewards ready'">
-              {{ claimable() }}
-            </span>
-          }
-        </span>
-        <span class="bottom-nav__label">More</span>
-      </button>
     </nav>
-
-    @if (menuOpen()) {
-      <div class="sheet" role="dialog" aria-label="All sections">
-        <button type="button" class="sheet__backdrop" aria-label="Close" (click)="closeMenu()"></button>
-        <div class="sheet__panel">
-          <div class="sheet__handle" aria-hidden="true"></div>
-          @for (group of groups; track group.title) {
-            <p class="sheet__title">{{ group.title }}</p>
-            <div class="sheet__grid">
-              @for (item of group.items; track item.path) {
-                <button type="button" class="sheet__item" (click)="navigate(item.path)">
-                  <span class="sheet__icon" aria-hidden="true">{{ item.icon }}</span>
-                  <span class="sheet__label">{{ item.label }}</span>
-                </button>
-              }
-            </div>
-          }
-        </div>
-      </div>
-    }
   `,
   styles: `
-    .bottom-nav {
-      position: sticky;
+    .nav {
+      position: fixed;
+      left: 0;
+      right: 0;
       bottom: 0;
       z-index: var(--z-nav);
-      display: flex;
-      justify-content: space-around;
-      align-items: stretch;
-      height: var(--bottom-nav-height);
-      padding-bottom: env(safe-area-inset-bottom);
-      background: var(--color-surface-900);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      align-items: end;
+      height: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom));
+      padding: 0 max(var(--space-2), env(safe-area-inset-right)) env(safe-area-inset-bottom)
+        max(var(--space-2), env(safe-area-inset-left));
+      background: linear-gradient(180deg, color-mix(in srgb, var(--color-bg-900) 70%, transparent), var(--color-bg-950));
+      backdrop-filter: blur(18px) saturate(1.4);
+      -webkit-backdrop-filter: blur(18px) saturate(1.4);
       border-top: 1px solid var(--border-soft);
     }
-    .bottom-nav__item {
+    @media (min-width: 1024px) {
+      .nav {
+        display: none;
+      }
+    }
+    .nav__item {
+      position: relative;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 2px;
-      flex: 1;
-      min-width: 44px;
-      background: none;
-      border: none;
-      cursor: pointer;
+      gap: 3px;
+      height: var(--bottom-nav-height);
       color: var(--text-soft);
       font-size: 0.66rem;
+      font-weight: 600;
       letter-spacing: 0.03em;
-      text-decoration: none;
-      transition:
-        color 0.18s ease,
-        transform 0.12s ease;
+      transition: color var(--dur-fast) ease;
     }
-    .bottom-nav__item:active {
-      transform: scale(0.92);
+    .nav__item:active .nav__icon {
+      transform: scale(0.88);
     }
-    .bottom-nav__icon {
+    .nav__icon {
       position: relative;
-      font-size: 1.1rem;
-      line-height: 1;
-      transition: transform 0.18s ease;
-    }
-    .bottom-nav__item--active {
-      color: var(--color-primary-400);
-    }
-    .bottom-nav__item--active .bottom-nav__icon {
-      transform: translateY(-2px) scale(1.12);
-      filter: drop-shadow(0 0 8px color-mix(in srgb, var(--color-primary-400) 60%, transparent));
-    }
-    .bottom-nav__item--active::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      width: 26px;
-      height: 3px;
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 30px;
       border-radius: var(--radius-pill);
-      background: var(--color-primary-400);
-      box-shadow: var(--shadow-neon-primary);
+      transition: background var(--dur-med) var(--ease-out), transform var(--dur-fast) var(--ease-out);
     }
-    .bottom-nav__badge {
+    svg {
+      width: 22px;
+      height: 22px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .nav__item--active {
+      color: var(--text-main);
+    }
+    .nav__item--active .nav__icon {
+      background: color-mix(in srgb, var(--color-primary-500) 18%, transparent);
+      color: var(--color-primary-400);
+      box-shadow: 0 0 18px -6px var(--color-primary-glow);
+    }
+    .nav__item--center .nav__icon {
+      width: 58px;
+      height: 58px;
+      margin-top: -26px;
+      border-radius: 18px;
+      color: #fff;
+      background: linear-gradient(135deg, var(--color-primary-500), var(--color-secondary-500));
+      box-shadow:
+        0 10px 26px -8px var(--color-primary-glow),
+        0 0 0 4px var(--color-bg-950),
+        inset 0 1px 0 rgba(255, 255, 255, 0.4);
+      transform: rotate(45deg);
+    }
+    .nav__item--center svg {
+      transform: rotate(-45deg);
+      width: 26px;
+      height: 26px;
+      stroke-width: 2.2;
+    }
+    .nav__item--center.nav__item--active .nav__icon {
+      color: #fff;
+      background: linear-gradient(135deg, var(--color-primary-400), var(--color-secondary-500));
+    }
+    .nav__item--center .nav__badge {
+      transform: rotate(-45deg);
+    }
+    .nav__badge {
       position: absolute;
-      top: -6px;
-      right: -10px;
-      min-width: 15px;
-      height: 15px;
+      top: -4px;
+      right: -2px;
+      min-width: 17px;
+      height: 17px;
       padding: 0 4px;
       border-radius: var(--radius-pill);
-      background: var(--color-accent-500);
-      color: #1a0d03;
-      font-family: var(--font-mono);
-      font-size: 0.58rem;
-      font-weight: 700;
-      line-height: 15px;
+      background: var(--color-danger-500);
+      color: #fff;
+      font-size: 0.6rem;
+      font-weight: 800;
+      line-height: 17px;
       text-align: center;
-    }
-    .sheet {
-      position: fixed;
-      inset: 0;
-      z-index: var(--z-overlay);
-    }
-    .sheet__backdrop {
-      position: absolute;
-      inset: 0;
-      border: none;
-      background: rgba(0, 0, 0, 0.55);
-    }
-    .sheet__panel {
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      max-height: min(78vh, calc(100dvh - 3rem));
-      overflow-y: auto;
-      padding: var(--space-3) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom));
-      background: var(--color-bg-900);
-      border-top: 1px solid var(--border-soft);
-      border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-    }
-    .sheet__handle {
-      width: 2.5rem;
-      height: 4px;
-      margin: 0 auto var(--space-4);
-      border-radius: var(--radius-pill);
-      background: var(--border-soft);
-    }
-    .sheet__title {
-      margin: var(--space-4) 0 var(--space-2);
-      font-size: 0.66rem;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--text-soft);
-    }
-    .sheet__grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: var(--space-2);
-    }
-    .sheet__item {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: var(--space-2);
-      padding: var(--space-3);
-      background: var(--color-surface-glass);
-      border: 1px solid var(--border-soft);
-      border-radius: var(--radius-md);
-      color: var(--text-main);
-      font-size: 0.72rem;
-      cursor: pointer;
-    }
-    .sheet__item:active {
-      background: color-mix(in srgb, var(--color-primary-500) 16%, transparent);
-    }
-    .sheet__icon {
-      font-size: 1.35rem;
-      line-height: 1;
-    }
-    @media (min-width: 1024px) {
-      .bottom-nav,
-      .sheet {
-        display: none;
-      }
+      box-shadow: 0 0 0 2px var(--color-bg-950);
+      animation: pop-in 300ms var(--ease-spring);
     }
   `,
 })
 export class BottomNav {
-  private readonly router = inject(Router);
-  private readonly progress = inject(GameProgressRepository);
-  private readonly sound = inject(SoundService);
-  private readonly haptics = inject(HapticsService);
-  protected readonly menuOpen = signal(false);
-  protected readonly claimable = signal(0);
+  private readonly game = inject(GameService);
+  protected readonly haptics = inject(HapticsService);
+  protected readonly tabs = NAV_TABS;
 
-  constructor() {
-    void this.refreshBadge();
-    this.router.events
-      .pipe(filter((event) => event instanceof NavigationEnd))
-      .subscribe(() => void this.refreshBadge());
-  }
+  private readonly badges = computed<Record<string, string>>(() => {
+    const care = this.game.care();
+    const daily = this.game.daily();
+    const homeTodo = (care.scanned ? 0 : 1) + (daily.digidleSolved || daily.digidleGuesses.length >= 6 ? 0 : 1);
+    const evo = this.game.digivolveReady();
+    return {
+      '/': homeTodo ? String(homeTodo) : '',
+      '/roster': evo ? String(evo) : '',
+      '/gate': this.game.run()?.status === 'active' ? '!' : '',
+    };
+  });
 
-  protected readonly primary: NavItem[] = [
-    { path: '/', label: 'Home', icon: '🏠' },
-    { path: '/dex', label: 'DigiDex', icon: '📖' },
-    { path: '/arena', label: 'Arena', icon: '⚔️' },
-    { path: '/team-builder', label: 'Team', icon: '🛡️' },
-  ];
-
-  protected readonly groups: NavGroup[] = [
-    {
-      title: 'Explore',
-      items: [
-        { path: '/dex', label: 'DigiDex', icon: '📖' },
-        { path: '/fields', label: 'Fields', icon: '🌐' },
-        { path: '/skills', label: 'Skills', icon: '✨' },
-        { path: '/compare', label: 'Compare', icon: '⚖️' },
-      ],
-    },
-    {
-      title: 'Battle',
-      items: [
-        { path: '/arena', label: 'Arena', icon: '⚔️' },
-        { path: '/random-battle', label: 'Quick Battle', icon: '🎲' },
-        { path: '/rivals', label: 'Rivals', icon: '🎯' },
-        { path: '/tournaments', label: 'Tournaments', icon: '🏆' },
-        { path: '/expeditions', label: 'Expeditions', icon: '🧭' },
-      ],
-    },
-    {
-      title: 'Build',
-      items: [
-        { path: '/team-builder', label: 'Team', icon: '🛡️' },
-        { path: '/skill-forge', label: 'Skill Training', icon: '🔧' },
-        { path: '/nexus', label: 'Synergy', icon: '🔗' },
-        { path: '/collection', label: 'Collection', icon: '📁' },
-      ],
-    },
-    {
-      title: 'More',
-      items: [
-        { path: '/profile', label: 'Profile', icon: '🧬' },
-        { path: '/achievements', label: 'Achievements', icon: '🏅' },
-        { path: '/shop', label: 'Shop', icon: '🛒' },
-        { path: '/minigames', label: 'Mini-Games', icon: '🕹️' },
-        { path: '/settings', label: 'Settings', icon: '⚙️' },
-      ],
-    },
-  ];
-
-  protected toggleMenu(): void {
-    this.tap();
-    this.menuOpen.update((open) => !open);
-  }
-
-  protected closeMenu(): void {
-    this.menuOpen.set(false);
-  }
-
-  protected navigate(path: string): void {
-    this.tap();
-    this.closeMenu();
-    void this.router.navigate([path]);
-  }
-
-  protected tap(): void {
-    this.sound.tap();
-    this.haptics.tap();
-  }
-
-  private async refreshBadge(): Promise<void> {
-    try {
-      const quests = await this.progress.dailyQuestBoard();
-      this.claimable.set(quests.filter((quest) => quest.status === 'claimable').length);
-    } catch {
-      this.claimable.set(0);
-    }
+  protected badge(path: string): string {
+    return this.badges()[path] ?? '';
   }
 }

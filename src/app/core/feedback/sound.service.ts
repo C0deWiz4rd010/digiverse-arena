@@ -1,7 +1,24 @@
 import { Injectable, inject } from '@angular/core';
 import { SettingsService } from '../settings/settings.service';
 
-type Cue = 'tap' | 'select' | 'success' | 'error' | 'coin' | 'levelup' | 'reward';
+export type Cue =
+  | 'tap'
+  | 'select'
+  | 'success'
+  | 'error'
+  | 'coin'
+  | 'levelup'
+  | 'reward'
+  | 'hit'
+  | 'crit'
+  | 'miss'
+  | 'faint'
+  | 'heal'
+  | 'charge'
+  | 'flash'
+  | 'fanfare'
+  | 'tick'
+  | 'hatch';
 
 interface Blip {
   freq: number;
@@ -32,6 +49,35 @@ const CUES: Record<Cue, Blip[]> = {
   reward: [
     { freq: 740, type: 'triangle', duration: 0.08, gain: 0.28 },
     { freq: 1108, type: 'triangle', duration: 0.14, gain: 0.3 },
+  ],
+  hit: [{ freq: 220, type: 'square', duration: 0.08, gain: 0.3, slideTo: 90 }],
+  crit: [
+    { freq: 1400, type: 'square', duration: 0.04, gain: 0.22 },
+    { freq: 260, type: 'sawtooth', duration: 0.14, gain: 0.32, slideTo: 70 },
+  ],
+  miss: [{ freq: 600, type: 'sine', duration: 0.12, gain: 0.18, slideTo: 300 }],
+  faint: [{ freq: 520, type: 'square', duration: 0.5, gain: 0.26, slideTo: 60 }],
+  heal: [
+    { freq: 523, type: 'sine', duration: 0.08, gain: 0.24 },
+    { freq: 659, type: 'sine', duration: 0.08, gain: 0.24 },
+    { freq: 784, type: 'sine', duration: 0.14, gain: 0.26 },
+  ],
+  charge: [{ freq: 180, type: 'sawtooth', duration: 1.4, gain: 0.16, slideTo: 1800 }],
+  flash: [{ freq: 2200, type: 'triangle', duration: 0.25, gain: 0.3, slideTo: 400 }],
+  fanfare: [
+    { freq: 523, type: 'square', duration: 0.12, gain: 0.22 },
+    { freq: 523, type: 'square', duration: 0.12, gain: 0.22 },
+    { freq: 523, type: 'square', duration: 0.12, gain: 0.22 },
+    { freq: 698, type: 'square', duration: 0.36, gain: 0.26 },
+    { freq: 622, type: 'square', duration: 0.18, gain: 0.22 },
+    { freq: 784, type: 'square', duration: 0.18, gain: 0.24 },
+    { freq: 1046, type: 'square', duration: 0.5, gain: 0.28 },
+  ],
+  tick: [{ freq: 1200, type: 'square', duration: 0.025, gain: 0.12 }],
+  hatch: [
+    { freq: 300, type: 'triangle', duration: 0.06, gain: 0.24 },
+    { freq: 450, type: 'triangle', duration: 0.06, gain: 0.24 },
+    { freq: 900, type: 'triangle', duration: 0.2, gain: 0.3 },
   ],
 };
 

@@ -1,0 +1,252 @@
+@let r = run() ?? snapshot();
+@if (r) {
+  <section class="page run">
+    <header class="run-head">
+      <a routerLink="/gate" class="btn btn--ghost btn--sm">← Gate</a>
+      <div class="run-head__title">
+        <p class="eyebrow">{{ r.mode === 'daily' ? 'Daily Gate' : 'Gate Run' }} · Act {{ r.act }}/{{ r.fieldIds.length }}</p>
+        <h2>{{ acts()[r.act - 1]?.field?.name ?? 'Digital World' }}</h2>
+      </div>
+      @if (r.status === 'active') {
+        <button class="btn btn--ghost btn--sm" type="button" (click)="modal.set({ kind: 'abandon' })">Abandon</button>
+      }
+    </header>
+
+    <!-- HUD -->
+    <div class="hud panel">
+      <div class="hud__squad">
+        @for (m of squad(); track m.member.key) {
+          <div class="mem" [class.mem--down]="m.member.hp <= 0">
+            <digi-sprite [dexId]="m.entry.id" [image]="m.entry.image" [alt]="m.entry.name" [size]="52" />
+            <div class="mem__info">
+              <strong>{{ m.entry.name }}</strong>
+              <small>Lv {{ m.member.level }}{{ m.member.ownedUid ? '' : ' · guest' }}</small>
+              <div class="meter mem__hp" [style.--value]="hpPct(m) + '%'" [style.--meter]="hpPct(m) < 30 ? 'var(--color-danger-500)' : 'var(--color-success-500)'"></div>
+            </div>
+          </div>
+        }
+      </div>
+      <div class="hud__res">
+        <span class="res" title="Data">💾 <strong>{{ r.data }}</strong> Data</span>
+        <button class="res res--btn" type="button" (click)="useDisk()" [disabled]="r.disks <= 0">💿 <strong>{{ r.disks }}</strong> Disk</button>
+        @for (c of chips(); track c.id) {
+          <span class="res res--chip" [attr.title]="c.name + ': ' + c.description">{{ c.icon }}</span>
+        }
+      </div>
+      @if (evolutions().length) {
+        <button class="evo-banner" type="button" (click)="modal.set({ kind: 'evolve' })">
+          ✨ {{ evolutions().length }} squad member{{ evolutions().length > 1 ? 's' : '' }} can digivolve! <span>→</span>
+        </button>
+      }
+    </div>
+
+    <!-- Map -->
+    <div class="map">
+      @for (a of acts(); track a.act) {
+        <div class="act" [class.act--locked]="a.locked" [class.act--current]="a.act === r.act">
+          <div class="act__head">
+            @if (a.field?.image) {
+              <img [src]="a.field!.image" alt="" width="36" height="36" />
+            }
+            <div>
+              <span class="eyebrow">Act {{ a.act }}</span>
+              <strong>{{ a.field?.name }}</strong>
+            </div>
+          </div>
+          <div class="act__board">
+            <svg class="act__links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              @for (l of a.links; track l.key) {
+                <line [attr.x1]="l.x1" [attr.y1]="l.y1" [attr.x2]="l.x2" [attr.y2]="l.y2" [class.walked]="l.walked" [class.open]="l.open" vector-effect="non-scaling-stroke" />
+              }
+            </svg>
+            @for (n of a.nodes; track n.id) {
+              <button
+                type="button"
+                class="node"
+                [attr.data-kind]="n.kind"
+                [attr.data-state]="nodeState(n)"
+                [style.left.%]="n.x * 100"
+                [style.top.%]="rowY(n.row)"
+                [disabled]="nodeState(n) !== 'open'"
+                [attr.aria-label]="nodeInfo[n.kind].label + (nodeState(n) === 'open' ? ' — available' : '')"
+                (click)="enter(n)"
+              >
+                <span class="node__icon">{{ nodeInfo[n.kind].icon }}</span>
+                @if (nodeState(n) === 'visited') {
+                  <span class="node__check">✓</span>
+                }
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    <div class="legend">
+      @for (k of legendKinds; track k) {
+        <span>{{ nodeInfo[k].icon }} {{ nodeInfo[k].label }}</span>
+      }
+    </div>
+  </section>
+
+  <!-- Modals -->
+  @if (modal(); as m) {
+    <div class="sheet-backdrop" role="presentation">
+      <div class="sheet" role="dialog" aria-modal="true">
+        @switch (m.kind) {
+          @case ('event') {
+            @if (m.kind === 'event') {
+              <p class="sheet__icon">{{ m.event.icon }}</p>
+              <h3>{{ m.event.title }}</h3>
+              @if (m.event.subject; as s) {
+                <digi-sprite class="sheet__sprite" [dexId]="s.id" [image]="s.image" [alt]="s.name" [size]="110" />
+              }
+              <p class="muted">{{ m.event.text }}</p>
+              @if (m.outcome) {
+                <p class="sheet__outcome">{{ m.outcome }}</p>
+                <button class="btn btn--primary btn--block" type="button" (click)="close()">Continue</button>
+              } @else {
+                <div class="choices">
+                  @for (c of m.event.choices; track c.id) {
+                    <button class="choice" type="button" (click)="choose(c.id)">
+                      <strong>{{ c.label }}</strong>
+                      @if (c.hint) {
+                        <small>{{ c.hint }}</small>
+                      }
+                    </button>
+                  }
+                </div>
+              }
+            }
+          }
+          @case ('rest') {
+            @if (m.kind === 'rest') {
+              <p class="sheet__icon">🛠️</p>
+              <h3>Recovery Node</h3>
+              <p class="muted">A quiet data cove. Rest your squad or train.</p>
+              @if (m.outcome) {
+                <p class="sheet__outcome">{{ m.outcome }}</p>
+                <button class="btn btn--primary btn--block" type="button" (click)="close()">Continue</button>
+              } @else {
+                <div class="choices">
+                  <button class="choice" type="button" (click)="rest('heal')">
+                    <strong>💚 Rest</strong>
+                    <small>Heal 50% HP, revive fainted Digimon.</small>
+                  </button>
+                  <button class="choice" type="button" (click)="rest('train')">
+                    <strong>🥋 Train</strong>
+                    <small>Every member gains 1 level.</small>
+                  </button>
+                </div>
+              }
+            }
+          }
+          @case ('shop') {
+            @if (m.kind === 'shop') {
+              <p class="sheet__icon">💠</p>
+              <h3>Data Shop</h3>
+              <p class="muted">You have <strong>{{ r.data }} Data</strong>.</p>
+              <div class="choices">
+                @for (c of m.chips; track c.id) {
+                  <button class="choice choice--row" type="button" (click)="buyChip(c)" [disabled]="owns(c) || r.data < c.price">
+                    <span class="choice__icon">{{ c.icon }}</span>
+                    <span><strong>{{ c.name }}</strong><small>{{ c.description }}</small></span>
+                    <span class="price">{{ owns(c) ? '✓' : c.price }}</span>
+                  </button>
+                }
+                <button class="choice choice--row" type="button" (click)="buyDisk()" [disabled]="r.data < 30">
+                  <span class="choice__icon">💿</span>
+                  <span><strong>Recovery Disk</strong><small>Heal 50% anytime during this run.</small></span>
+                  <span class="price">30</span>
+                </button>
+              </div>
+              <button class="btn btn--ghost btn--block" type="button" (click)="close()">Leave shop</button>
+            }
+          }
+          @case ('egg') {
+            @if (m.kind === 'egg') {
+              <p class="sheet__icon">🥚</p>
+              <h3>A Wild Egg</h3>
+              @if (m.outcome) {
+                <digi-sprite class="sheet__sprite" [dexId]="m.egg.id" [image]="m.egg.image" [alt]="m.egg.name" [size]="120" />
+                <p class="sheet__outcome">{{ m.outcome }}</p>
+                <button class="btn btn--primary btn--block" type="button" (click)="close()">Continue</button>
+              } @else {
+                <p class="muted">A warm Digi-Egg pulses with data. Something is about to hatch…</p>
+                <div class="choices">
+                  <button class="choice" type="button" (click)="takeEgg(true)" [disabled]="r.squad.length >= 3">
+                    <strong>🐣 Hatch it</strong>
+                    <small>{{ r.squad.length >= 3 ? 'Squad full' : 'It joins your squad for this run.' }}</small>
+                  </button>
+                  <button class="choice" type="button" (click)="takeEgg(false)">
+                    <strong>🧩 Absorb data</strong>
+                    <small>+4 fragments of the Digimon inside.</small>
+                  </button>
+                </div>
+              }
+            }
+          }
+          @case ('evolve') {
+            <p class="sheet__icon">✨</p>
+            <h3>Run Digivolution</h3>
+            <p class="muted">Your squad grew strong enough to digivolve for the rest of this run.</p>
+            @for (ev of evolutions(); track ev.member.key) {
+              <div class="evo">
+                <p class="eyebrow">{{ dexName(ev.member.dexId) }} · Lv {{ ev.member.level }}</p>
+                <div class="evo__opts">
+                  @for (t of ev.options; track t.id) {
+                    <button class="evo__opt" type="button" (click)="evolve(ev.member, t)">
+                      <digi-sprite [dexId]="t.id" [image]="t.image" [alt]="t.name" [size]="72" />
+                      <strong>{{ t.name }}</strong>
+                      <small>{{ t.attribute }}</small>
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+            <button class="btn btn--ghost btn--block" type="button" (click)="close()">Later</button>
+          }
+          @case ('abandon') {
+            <p class="sheet__icon">⚠️</p>
+            <h3>Abandon this run?</h3>
+            <p class="muted">You keep the rewards earned so far, but the run ends.</p>
+            <div class="choices">
+              <button class="btn btn--danger btn--block" type="button" (click)="abandon()">Abandon run</button>
+              <button class="btn btn--ghost btn--block" type="button" (click)="close()">Keep going</button>
+            </div>
+          }
+          @case ('end') {
+            @if (m.kind === 'end') {
+              <p class="sheet__icon">{{ r.status === 'won' ? '🏆' : '🌀' }}</p>
+              <h3>{{ r.status === 'won' ? 'Gate conquered!' : 'Run complete' }}</h3>
+              @if (m.rewards; as rw) {
+                <ul class="rewards">
+                  <li>💠 <strong>+{{ rw.bits }}</strong> bits</li>
+                  <li>⭐ <strong>+{{ rw.rosterXp }}</strong> XP for your roster</li>
+                  <li>🧩 <strong>{{ rw.fragments.length }}</strong> data fragments</li>
+                  @if (rw.gateKeys) {
+                    <li>🗝️ <strong>+{{ rw.gateKeys }}</strong> Gate Keys</li>
+                  }
+                  @if (rw.item) {
+                    <li>🎁 Rare item: <strong>{{ rw.item }}</strong></li>
+                  }
+                  <li>🗺️ {{ rw.depth }} nodes explored</li>
+                </ul>
+                <button class="btn btn--primary btn--block" type="button" (click)="leave()">Back to the Gate</button>
+              } @else {
+                <p class="muted">
+                  {{ r.status === 'won' ? 'All acts cleared. Claim your rewards!' : 'Your squad fell, but the data you gathered is yours.' }}
+                </p>
+                <button class="btn btn--gold btn--lg btn--block" type="button" (click)="claim()" [disabled]="claiming()">Claim rewards</button>
+              }
+            }
+          }
+        }
+      </div>
+    </div>
+  }
+} @else {
+  <section class="page">
+    <div class="empty-note">No active run. <a routerLink="/gate">Back to the Gate</a></div>
+  </section>
+}

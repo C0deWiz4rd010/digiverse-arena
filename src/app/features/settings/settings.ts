@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { SpriteService } from '../../core/sprites/sprite.service';
 import { DigimonRepository } from '../../core/repositories/digimon-repository';
-import { GameProgressRepository } from '../../core/repositories/game-progress-repository';
+import { ProgressService } from '../../core/game/progress.service';
 import { PlayerService } from '../../core/player/player.service';
 import { SettingsService } from '../../core/settings/settings.service';
 import { SoundService } from '../../core/feedback/sound.service';
@@ -444,12 +445,14 @@ import { THEME_OPTIONS, type MotionMode, type ThemeId } from '../../core/setting
 })
 export class SettingsPage {
   private readonly repo = inject(DigimonRepository);
-  private readonly progress = inject(GameProgressRepository);
+  private readonly progress = inject(ProgressService);
   private readonly player = inject(PlayerService);
   private readonly settings = inject(SettingsService);
   private readonly soundFx = inject(SoundService);
   private readonly hapticsFx = inject(HapticsService);
   private readonly toasts = inject(ToastService);
+  private readonly sprites = inject(SpriteService);
+  private readonly router = inject(Router);
 
   protected readonly themes = THEME_OPTIONS;
   protected readonly motionOptions: { value: MotionMode; label: string }[] = [
@@ -525,7 +528,7 @@ export class SettingsPage {
   }
 
   protected exportSave(): void {
-    const blob = new Blob([this.player.exportSave()], { type: 'application/json' });
+    const blob = new Blob([this.progress.exportAll()], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -539,7 +542,7 @@ export class SettingsPage {
     const file = input.files?.[0];
     if (!file) return;
     const text = await file.text();
-    const ok = await this.player.importSave(text);
+    const ok = await this.progress.importAll(text);
     input.value = '';
     if (ok) {
       this.nameDraft.set(this.player.profile().tamerName);
@@ -551,14 +554,14 @@ export class SettingsPage {
 
   protected async clearCache(): Promise<void> {
     await this.repo.clearCache();
+    await this.sprites.clear();
     this.toasts.success('Cache cleared', 'Digimon data will re-download.');
   }
 
   protected async resetAll(): Promise<void> {
-    await this.progress.clearUserData();
-    this.player.resetLocal();
-    this.settings.reset();
+    await this.progress.resetAll();
     this.nameDraft.set(this.player.profile().tamerName);
     this.toasts.success('Progress reset', 'Everything was cleared.');
+    void this.router.navigate(['/welcome']);
   }
 }

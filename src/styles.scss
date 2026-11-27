@@ -4,7 +4,8 @@
 @use 'styles/tokens';
 @use 'styles/themes';
 @use 'styles/mixins' as *;
-@use 'styles/game-ui';
+@use 'styles/ui';
+@use 'styles/arcade';
 
 *,
 *::before,
@@ -19,16 +20,20 @@ body {
   min-height: 100%;
 }
 
+html {
+  -webkit-tap-highlight-color: transparent;
+  scrollbar-color: var(--color-surface-700) transparent;
+}
+
 body {
   font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
   color: var(--text-main);
-  background:
-    radial-gradient(circle at 20% -10%, rgba(0, 229, 255, 0.12), transparent 40%),
-    radial-gradient(circle at 90% 10%, rgba(139, 92, 246, 0.14), transparent 42%),
-    var(--color-bg-950);
-  background-attachment: fixed;
+  background: var(--color-bg-950);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  overscroll-behavior-y: none;
 }
 
 h1,
@@ -36,7 +41,9 @@ h2,
 h3,
 h4 {
   font-family: var(--font-display);
-  letter-spacing: 0.02em;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: var(--leading-tight);
   margin: 0 0 var(--space-3);
 }
 
@@ -47,6 +54,7 @@ a {
 
 button {
   font-family: inherit;
+  color: inherit;
 }
 
 :focus-visible {
@@ -56,6 +64,17 @@ button {
 img {
   max-width: 100%;
   display: block;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-primary-500) 40%, transparent);
+}
+
+// View transitions between routes
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 260ms;
+  animation-timing-function: var(--ease-out);
 }
 
 // Honour the global reduced-motion preference.
@@ -68,12 +87,6 @@ img {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-}
-
-// App-level motion override (in addition to the OS preference).
-:root[data-motion='reduced'],
-:root[data-motion='off'] {
-  scroll-behavior: auto;
 }
 
 :root[data-motion='reduced'] *,

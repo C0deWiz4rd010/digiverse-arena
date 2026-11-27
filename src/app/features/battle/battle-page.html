@@ -1,0 +1,205 @@
+@if (request(); as req) {
+  <div class="arena" [class.arena--shake]="shake()" [attr.data-flash]="flash()">
+    <div class="arena__bg" aria-hidden="true">
+      @if (req.fieldImage) {
+        <img class="arena__field" [src]="req.fieldImage" alt="" />
+      }
+      <div class="arena__floor"></div>
+      <div class="arena__scan"></div>
+    </div>
+
+    <!-- Top bar -->
+    <header class="hud-top">
+      <div class="hud-top__title">
+        <span class="eyebrow">{{ req.fieldName || 'Digital World' }}</span>
+        <strong>{{ req.subtitle || 'Battle' }}</strong>
+      </div>
+      <div class="hud-top__tools">
+        <button class="tool" type="button" (click)="toggleSpeed()" [attr.aria-label]="'Speed ' + speed() + 'x'">{{ speed() }}×</button>
+        <button class="tool" type="button" [attr.aria-pressed]="auto()" (click)="toggleAuto()">AUTO</button>
+        @if (req.canFlee && !ended()) {
+          <button class="tool" type="button" (click)="flee()">RUN</button>
+        }
+      </div>
+    </header>
+
+    <!-- Stage -->
+    <div class="stage">
+      <!-- Enemy -->
+      @if (enemy(); as e) {
+        <div class="hud hud--enemy">
+          <div class="hud__row">
+            <strong class="hud__name">{{ e.entry.name }}</strong>
+            <span class="hud__lv">Lv{{ e.level }}</span>
+          </div>
+          <div class="hp" [attr.data-low]="hpPct(e) < 25" [attr.data-mid]="hpPct(e) < 55">
+            <span class="hp__trail" [style.width.%]="hpPct(e)"></span>
+            <span class="hp__fill" [style.width.%]="hpPct(e)"></span>
+          </div>
+          <div class="hud__row hud__row--sub">
+            <span class="dots">
+              @for (m of enemyTeam(); track m.key) {
+                <i [class.dead]="m.fainted"></i>
+              }
+            </span>
+            @if (e.status) {
+              <span class="status-pill">{{ statusInfo[e.status].icon }} {{ statusInfo[e.status].label }}</span>
+            }
+            <span [class]="'attr attr--' + e.entry.attribute.toLowerCase()">{{ e.entry.attribute }}</span>
+          </div>
+        </div>
+        <div class="mon mon--enemy" [attr.data-anim]="anim().enemy" [class.mon--fainted]="e.fainted">
+          <span class="mon__base" aria-hidden="true"></span>
+          @for (p of popups(); track p.id) {
+            @if (p.side === 'enemy') {
+              <span class="pop" [attr.data-kind]="p.kind">{{ p.text }}</span>
+            }
+          }
+          <digi-sprite [dexId]="e.entry.id" [image]="e.entry.image" [alt]="e.entry.name" size="100%" />
+        </div>
+      }
+
+      <!-- Player -->
+      @if (player(); as p) {
+        <div class="mon mon--player" [attr.data-anim]="anim().player" [class.mon--fainted]="p.fainted">
+          <span class="mon__base" aria-hidden="true"></span>
+          @for (pp of popups(); track pp.id) {
+            @if (pp.side === 'player') {
+              <span class="pop" [attr.data-kind]="pp.kind">{{ pp.text }}</span>
+            }
+          }
+          <digi-sprite class="mon__sprite--flip" [dexId]="p.entry.id" [image]="p.entry.image" [alt]="p.entry.name" size="100%" />
+        </div>
+        <div class="hud hud--player">
+          <div class="hud__row">
+            <strong class="hud__name">{{ p.entry.name }}</strong>
+            <span class="hud__lv">Lv{{ p.level }}</span>
+          </div>
+          <div class="hp" [attr.data-low]="hpPct(p) < 25" [attr.data-mid]="hpPct(p) < 55">
+            <span class="hp__trail" [style.width.%]="hpPct(p)"></span>
+            <span class="hp__fill" [style.width.%]="hpPct(p)"></span>
+          </div>
+          <div class="hud__row hud__row--sub">
+            <span class="hud__hp">{{ p.hp }}/{{ p.maxHp }}</span>
+            @if (p.status) {
+              <span class="status-pill">{{ statusInfo[p.status].icon }} {{ statusInfo[p.status].label }}</span>
+            }
+            <span class="dots">
+              @for (m of playerTeam(); track m.key) {
+                <i [class.dead]="m.fainted"></i>
+              }
+            </span>
+          </div>
+          <div class="soul" [class.soul--full]="soulView() >= 100" [attr.aria-label]="'DigiSoul ' + soulView() + '%'">
+            <span class="soul__label">DIGISOUL</span>
+            <span class="soul__bar"><span [style.width.%]="soulView()"></span></span>
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- Console -->
+    <footer class="console">
+      <p class="console__msg" aria-live="polite">{{ message() }}</p>
+
+      @if (!ended()) {
+        @if (menu() === 'swap' || forced()) {
+          <div class="swap">
+            @for (f of bench(); track f.key) {
+              <button class="swap__item" type="button" [disabled]="f.fainted || busy()" (click)="swap(f)">
+                <digi-sprite [dexId]="f.entry.id" [image]="f.entry.image" [alt]="f.entry.name" [size]="44" />
+                <span>
+                  <strong>{{ f.entry.name }}</strong>
+                  <small>Lv{{ f.level }} · {{ f.fainted ? 'Fainted' : f.hp + '/' + f.maxHp }}</small>
+                </span>
+              </button>
+            }
+            @if (!forced()) {
+              <button class="cmd cmd--ghost" type="button" (click)="menu.set('main')">Back</button>
+            }
+          </div>
+        } @else {
+          <div class="cmds">
+            <div class="skills">
+              @for (s of skills(); track s.id; let i = $index) {
+                <button
+                  class="skill"
+                  type="button"
+                  [attr.data-kind]="s.kind"
+                  [attr.data-hint]="skillHint(s)"
+                  [disabled]="!canAct() || cooldown(s) > 0"
+                  (click)="useSkill(s)"
+                >
+                  <span class="skill__el" aria-hidden="true">{{ elementIcons[s.element] }}</span>
+                  <span class="skill__body">
+                    <strong>{{ s.name }}</strong>
+                    <small>
+                      @if (s.kind === 'support') {
+                        Heal + Shield
+                      } @else {
+                        PWR {{ s.power }} · {{ s.accuracy }}%
+                      }
+                    </small>
+                  </span>
+                  @if (skillHint(s) === 'super') {
+                    <span class="skill__hint skill__hint--up" aria-label="Super effective">▲</span>
+                  } @else if (skillHint(s) === 'weak') {
+                    <span class="skill__hint skill__hint--down" aria-label="Not very effective">▼</span>
+                  }
+                  @if (cooldown(s) > 0) {
+                    <span class="skill__cd">{{ cooldown(s) - 1 || 1 }}</span>
+                  }
+                  <span class="skill__key" aria-hidden="true">{{ i + 1 }}</span>
+                </button>
+              }
+            </div>
+            <div class="side-cmds">
+              <button class="cmd" type="button" [disabled]="!canAct()" (click)="guard()">🛡️ Guard</button>
+              <button class="cmd" type="button" [disabled]="!canAct() || bench().length === 0" (click)="menu.set('swap')">🔄 Swap</button>
+              <button
+                class="cmd cmd--warp"
+                type="button"
+                [class.cmd--ready]="warpReady()"
+                [disabled]="!warpReady() || !canAct()"
+                (click)="warp()"
+                [attr.title]="warpTarget() ? 'Warp into ' + warpTarget()!.name : 'No warp form'"
+              >
+                ⚡ Warp
+              </button>
+            </div>
+          </div>
+        }
+      }
+    </footer>
+
+    @if (result(); as r) {
+      <div class="result" role="dialog" aria-modal="true" [attr.aria-label]="r.title">
+        <div class="result__card" [class.result__card--win]="ended() === 'player'">
+          <p class="result__kicker">{{ ended() === 'player' ? 'VICTORY' : 'DEFEAT' }}</p>
+          <h2 class="result__title">{{ r.title }}</h2>
+          <ul class="result__lines">
+            @for (l of r.lines; track $index) {
+              <li><span aria-hidden="true">{{ l.icon }}</span> {{ l.text }}</li>
+            }
+          </ul>
+          @if (r.fragments.length) {
+            <p class="eyebrow">Data fragments</p>
+            <div class="result__frags">
+              @for (id of r.fragments; track $index) {
+                @if (dexEntry(id); as fe) {
+                  <span class="frag">
+                    <digi-sprite [dexId]="fe.id" [image]="fe.image" [alt]="fe.name" [size]="48" />
+                    <small>+1</small>
+                  </span>
+                }
+              }
+            </div>
+          }
+          <button class="btn btn--primary btn--lg btn--block" type="button" (click)="finish()">Continue</button>
+        </div>
+      </div>
+    }
+  </div>
+} @else {
+  <div class="empty-note">No battle in progress.</div>
+}

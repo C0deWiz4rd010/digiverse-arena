@@ -7,7 +7,7 @@ import {
   evaluateAchievements,
   type AchievementDef,
 } from '../../game/progression/achievements';
-import type { CampaignFacts } from '../../game/campaign/campaign-content';
+import type { AchievementFacts } from '../../game/progression/achievements';
 import { SettingsService } from '../settings/settings.service';
 import type { ThemeId } from '../settings/settings.model';
 import {
@@ -179,7 +179,7 @@ export class PlayerService {
    * Re-evaluate achievements against the latest facts, grant rewards for anything
    * newly unlocked, and return the freshly unlocked definitions (for toasts).
    */
-  async syncAchievements(facts: CampaignFacts): Promise<AchievementDef[]> {
+  async syncAchievements(facts: AchievementFacts): Promise<AchievementDef[]> {
     const rank = this.rank();
     const snapshot = {
       level: rank.level,
